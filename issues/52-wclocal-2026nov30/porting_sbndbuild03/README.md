@@ -41,3 +41,23 @@ The nueCC files differ between the sites (fg1 here, configL on Aurora); each sit
 
 - `tables/{mc,data}-{on,n16,off}-{split,snap}.tsv`: `scripts/evtable.py` (T_tagger / T_kine per candidate); compare with `scripts/cmp-evtables.py`.
 - `tables/xsite/`: `evtable-aurora.py` format, for `xsite-cmp.py`; `s1-mc-{on,n16}.tsv` = all 8 MC units, step 1.
+
+## FermiGrid pilot (2026-12-01)
+
+`scripts/submit-p30.sh pilot`: 14 pairs, 1 per job, tag `WCLocal2026Nov30-pilot` (`/pnfs/sbnd/scratch/users/yuhw/prod-fermigrid/`).
+MC from reco1 (mc-cv 4, mc-nuecc 2, mc-ncdr 2), data step 2 on the Nov16 kept step-1 tars (beam-off, opendata, run3bnb, 2 each).
+Clusters 31144064, 87658885, 31144086, 94666365, 94666366, 94666370. **14/14 OK**, submitted 01:22, last done 02:06 CST.
+
+- Worker logs: `PolyFiducial:sbndcurved-*` configured; BDT search paths = the tarball's `bdt/<set>`.
+- SP scale on the grid: CTPC charge of the grid step-1 tar / fg1 tar of the same CV file = 1.07100–1.07102 (9/9 events).
+  `spscale.txt` / `bdt.txt` were not kept in the logs tar; job.sh fixed in workflow 5d36536 (no new tarball needed).
+- Grid vs Nov16 grid, same pairs (`tables/pilot/`, `cmp-evtables.py`):
+  - MC: energies, vertices, scores change, as in the smoke;
+  - data: scores change; **5 events of 101 with a candidate change their candidate** (18253/1/134369, 18253/1/135601,
+    20586/1/120270 lose it; 18523/1/190790 picks another cluster; 20586/1/120380 two candidates → one).
+- Cause = curved FV (`tables/pilot/fvcheck-*`, local reruns of the 2 pairs, split pass, `run-step2-30.sh` with
+  `WC_S2_OVERRIDE='export WC_CURVED_FV=false'`):
+  - Nov30 local = Nov30 grid, 100/100 rows identical;
+  - Nov30 with box FV = Nov16 grid, 101/101 rows identical except `numu_score` / `numu_1_score` (BDT).
+- Cost (CPU-s per event, all steps): mc-cv 81 (step 1 60), mc-nuecc 182 (step 1 77), mc-ncdr ~165 (1-event pairs),
+  beam-off 12, run3bnb 19, opendata 22.
