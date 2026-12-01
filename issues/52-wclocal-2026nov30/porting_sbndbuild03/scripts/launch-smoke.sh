@@ -7,5 +7,5 @@ case $v in
   n16) export WCL_SETUP=/exp/sbnd/data/users/yuhw/wire-cell-toolkit-ai-helper/issues/48-wclocal-2026nov16-productions/porting_sbndbuild03/scripts/setup-wcl.sh ;;
   off) export WCL_NO_RELEASE_ENV=1 ;;
 esac
-nohup $H/run-pairs30.sh $L $S/runs/$v > $S/logs/$v.log 2>&1 < /dev/null &
+nohup $H/run-pairs30.sh $L $S/runs/${RUNDIR:-$v} > $S/logs/${RUNDIR:-$v}.log 2>&1 < /dev/null &
 echo "$v launched pid $!"
