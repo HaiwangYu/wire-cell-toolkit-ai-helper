@@ -1,0 +1,41 @@
+=== START Tue Dec  1 05:00:31 AM UTC 2026 x4315c5s7b0n0 src 27475fb83f498da99f3e609b50afbdb769162338 -> /lus/flare/projects/neutrinoGPU/yuhw/opt-nov30
+configure
+CONF_RC=0
+Checking for program 'emacs'              : /usr/bin/emacs 
+Configured version 0.38.0-pr555-g27475fb8
+'configure' finished successfully (3m36.089s)
+prefix ok
+WCB_RC=0
+rpath_stripped=41
+bins=23 libs=21
+larwirecell_rpath_repointed=5 still_old=0
+WCB_DT_aux_RC=1
+DOCTEST_aux_RC=0
+[doctest] test cases:     40 |     40 passed | 0 failed | 0 skipped
+[doctest] assertions: 111446 | 111446 passed | 0 failed |
+[doctest] Status: SUCCESS!
+WCB_DT_clus_RC=1
+DOCTEST_clus_RC=0
+[doctest] test cases:    514 |    514 passed | 0 failed | 1 skipped
+[doctest] assertions: 717394 | 717394 passed | 0 failed |
+[doctest] Status: SUCCESS!
+--- config md5 (Nov30 env)
+d50 json sha256 e365823f137b071f
+sim split b0ae0418182233c0e2217a7af947404e ['CompositeFiducial', 'MakeFiducialUtils', 'PolyFiducial']
+sim snap dc9890815f526ba354697d1f9109ed40 ['CompositeFiducial', 'MakeFiducialUtils', 'PolyFiducial']
+data split ab324328cd6018abc72400edb740743e ['CompositeFiducial', 'MakeFiducialUtils', 'PolyFiducial']
+data snap 4752df75a25df60031cd3f554fe83765 ['CompositeFiducial', 'MakeFiducialUtils', 'PolyFiducial']
+--- env
+WC_BDT_ROOT=/lus/flare/projects/neutrinoGPU/yuhw/sbnd-wirecell-bdt/releases
+WC_BDT_SETS=nue_round4_ruleA_v2/wirecell/main numu_round3af/wirecell
+WC_CURVED_FV=true
+WC_OPT=/lus/flare/projects/neutrinoGPU/yuhw/opt-nov30
+WC_SP_SCALE_SIM=1.071
+WC_WCT_SRC=/lus/flare/projects/neutrinoGPU/yuhw/wct-nov30
+/lus/flare/projects/neutrinoGPU/yuhw/opt-nov30/bin/wire-cell
+/lus/flare/projects/neutrinoGPU/scisoft/larsoft/art/v3_14_04/slf7.x86_64.e26.prof/bin/lar
+--- ldd Nov30 (WireCell libs of the larwirecell copies)
+      8 /lus/flare/projects/neutrinoGPU/yuhw/opt-nov30
+--- ldd Nov16 setup (opt-0.38.0 larwirecell copies): where libWireCell* resolve
+      8 /lus/flare/projects/neutrinoGPU/yuhw/opt/lib
+=== END Tue Dec  1 05:13:11 AM UTC 2026

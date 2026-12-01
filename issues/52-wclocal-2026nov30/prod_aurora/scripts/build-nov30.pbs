@@ -1,0 +1,66 @@
+#!/bin/bash
+#PBS -N wct-nov30-build
+#PBS -A neutrinoGPU::WireCell_aurora
+#PBS -q debug
+#PBS -l select=1
+#PBS -l walltime=00:59:00
+#PBS -l filesystems=flare:home
+#PBS -j oe
+#PBS -o /lus/flare/projects/neutrinoGPU/yuhw/production-prep/WCLocal2026Nov30/logs/build-nov30.out
+# ai-helper #52 P0 (prod_aurora): build WCT PR #555 head 27475fb8 (worktree $W) into the NEW prefix $O (waf -k:
+# release -Werror builds of a few doctests fail, as with 0.38.0), larwirecell = COPY of the Nov16 ad5d942 libs
+# with RPATH $Y/opt/lib -> $O/lib, aux + clus doctests, config md5 gate (porting config-md5-30.sh), ldd evidence.
+# Never touches $Y/opt, $Y/opt-dlvtx44, $Y/opt-0.38.0.
+set -u
+Y=/lus/flare/projects/neutrinoGPU/yuhw
+S=$Y/wire-cell-toolkit-ai-helper/issues/29-aurora-production/scripts
+P=$Y/production-prep/WCLocal2026Nov30
+W=$Y/wct-nov30; O=$Y/opt-nov30; NJ=96
+SET=$Y/swp-nov30/aurora/env/aurora/setup-aurora-wclocal-nov30.sh
+SET16=$Y/swp-wclocal/aurora/env/aurora/setup-aurora-wclocal-nov16.sh
+MD5=$Y/wire-cell-toolkit-ai-helper/issues/52-wclocal-2026nov30/porting_sbndbuild03/scripts/config-md5-30.sh
+export Y; unset LD_PRELOAD
+module load apptainer >/dev/null 2>&1; module load fuse-overlayfs >/dev/null 2>&1
+echo "=== START $(/bin/date -u) $(hostname) src $(git -C $W rev-parse HEAD) -> $O"
+mkdir -p $O
+$S/in-aurora-sl7.sh bash -c "
+  export OPT=$O WCT_SRC=$W; cd $W
+  [ -f build/c4che/_cache.py ] || { echo configure; $S/configure-wct-aurora.sh > $P/logs/configure.log 2>&1; echo CONF_RC=\$?; tail -3 $P/logs/configure.log; }
+  grep -q \"PREFIX = '$O'\" build/c4che/_cache.py && echo 'prefix ok' || { echo 'PREFIX MISMATCH'; exit 4; }
+  python3 ./wcb -k --notests install -j$NJ > $P/logs/wcb-install.log 2>&1; echo WCB_RC=\$?
+  grep -E ' -> task in|error:' $P/logs/wcb-install.log | sort | uniq -c | head
+  n=0; for f in $O/lib/*.so $O/bin/*; do
+    [ -f \"\$f\" ] && file \"\$f\" | grep -q ELF || continue
+    old=\$(patchelf --print-rpath \"\$f\"); echo \"\$old\" | grep -q wct-nov30/build || continue
+    rest=\$(echo \"\$old\" | tr : '\n' | grep -v wct-nov30/build | grep -v \"^$O/lib\$\" | paste -sd:)
+    patchelf --force-rpath --set-rpath \"$O/lib\${rest:+:\$rest}\" \"\$f\" && n=\$((n+1))
+  done; echo rpath_stripped=\$n
+  echo bins=\$(ls $O/bin | wc -l) libs=\$(ls $O/lib/*.so | wc -l)
+"
+[ -x $O/bin/wire-cell ] || { echo "NO $O/bin/wire-cell: stop"; exit 5; }
+[ -d $O/larwirecell ] || cp -a $Y/opt-0.38.0/larwirecell $O/larwirecell
+[ -d $O/python/SCN ] || { mkdir -p $O/python; cp -an $Y/opt-0.38.0/python/. $O/python/; }
+$S/in-aurora-sl7.sh bash -c "
+  n=0; for f in \$(find $O/larwirecell -name '*.so'); do rp=\$(patchelf --print-rpath \$f)
+    case \":\$rp:\" in *:$Y/opt/lib:*) patchelf --force-rpath --set-rpath \"\$(echo \$rp | sed 's#$Y/opt/lib#$O/lib#')\" \$f && n=\$((n+1));; esac; done
+  echo larwirecell_rpath_repointed=\$n still_old=\$(for f in \$(find $O/larwirecell -name '*.so'); do patchelf --print-rpath \$f; done | grep -c '$Y/opt/lib')
+"
+$S/in-aurora-sl7.sh bash -c "
+  source $SET >/dev/null 2>&1
+  cd $W
+  for pkg in aux clus; do
+    python3 ./wcb -k --tests --target=wcdoctest-\$pkg -j$NJ > $P/logs/wcb-dt-\$pkg.log 2>&1; echo WCB_DT_\${pkg}_RC=\$?
+    ( cd build && \$pkg/wcdoctest-\$pkg ) > $P/p0/doctests/\$pkg.log 2>&1; echo DOCTEST_\${pkg}_RC=\$?
+    grep -aE '^\[doctest\] (test cases|assertions|Status)' $P/p0/doctests/\$pkg.log
+  done
+  echo '--- config md5 (Nov30 env)'; bash $MD5 $W $Y/wcd-nov30
+  echo '--- env'; env | grep -E '^WC_(SP_SCALE_SIM|CURVED_FV|BDT_SETS|BDT_ROOT|OPT|WCT_SRC)=' | sort; which wire-cell lar
+  echo '--- ldd Nov30 (WireCell libs of the larwirecell copies)'
+  for f in \$(find $O/larwirecell -name '*.so'); do ldd \$f | grep -o 'libWireCell[A-Za-z]*.so => [^ ]*'; done | sort -u | sed 's#/lib/libWireCell.*##' | awk '{print \$NF}' | sort | uniq -c
+"
+$S/in-aurora-sl7.sh bash -c "
+  source $SET16 >/dev/null 2>&1
+  echo '--- ldd Nov16 setup (opt-0.38.0 larwirecell copies): where libWireCell* resolve'
+  for f in \$(find $Y/opt-0.38.0/larwirecell -name '*.so'); do ldd \$f | grep -o 'libWireCell[A-Za-z]*.so => [^ ]*'; done | sort -u | awk '{print \$NF}' | sed 's#/libWireCell.*##' | sort | uniq -c
+"
+echo "=== END $(/bin/date -u)"

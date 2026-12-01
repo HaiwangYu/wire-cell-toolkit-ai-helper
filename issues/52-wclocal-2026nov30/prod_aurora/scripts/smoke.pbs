@@ -1,0 +1,51 @@
+#!/bin/bash
+#PBS -N wcl52-smoke
+#PBS -A neutrinoGPU::WireCell_aurora
+#PBS -q debug
+#PBS -l select=1
+#PBS -l walltime=00:59:00
+#PBS -l filesystems=flare:home
+#PBS -j oe
+#PBS -o /lus/flare/projects/neutrinoGPU/yuhw/production-prep/WCLocal2026Nov30/logs/smoke.out
+# ai-helper #52 smoke (prod_aurora), the same inputs as porting's FermiGrid smoke:
+#   MC  (kind mc):   step 1 (reco1 -> qlpctree, SP x WC_SP_SCALE_SIM) + both step-2 passes
+#   data (kind data): both step-2 passes on the prod #7 step-1 tars
+# Variants (VARIANTS, default "nov30"): nov30 = the Nov30 release env; nov16 = the Nov16 release (MC baseline); nov30off = Nov30 build, knobs off.
+# Output: $P/smoke/<variant>/<name>/{s1,pr,pr-dv2snap}; units.log; *.DONE markers (rerun-safe).
+set -u
+module load apptainer >/dev/null 2>&1; module load fuse-overlayfs >/dev/null 2>&1; unset LD_PRELOAD
+Y=/lus/flare/projects/neutrinoGPU/yuhw; P=$Y/production-prep/WCLocal2026Nov30
+LIST=${LIST:-$P/smoke-inputs.tsv}; VARIANTS=${VARIANTS:-nov30}
+export Y P
+/bin/date -u; hostname
+one() { v=$1 name=$2 in=$3 real=$4 kind=$5
+  case $v in
+    nov30) E=$Y/swp-nov30/aurora; SET=$E/env/aurora/setup-aurora-wclocal-nov30.sh ;;
+    nov16) E=$Y/swp-wclocal/aurora; SET=$E/env/aurora/setup-aurora-wclocal-nov16.sh ;;
+    nov30off) E=$Y/swp-nov30/aurora; SET=$P/scripts/setup-nov30-off.sh ;;
+  esac
+  O=$P/smoke/$v/$name; mkdir -p $O
+  PE='WC_EVT_SUBDIR WC_VERTEX_METHOD WC_DV2_BUNDLE DLVTX_SPACE GODEBUG'
+  export WC_EVT_SUBDIR='pr_evt{run}_{subrun}_{event}' WC_DV2_BUNDLE=dv2max/sbnd/aurora_space/bundle.json GODEBUG=asyncpreemptoff=1
+  T=$in
+  if [ $kind = mc ]; then
+    T=$O/s1/qlpctree.tar.gz
+    if [ ! -f $O/s1.DONE ]; then t0=$(/bin/date +%s)
+      SL7_SETUP=$SET PASS_ENV="$PE" $E/env/aurora/in-aurora-sl7.sh /usr/bin/time -v -o $O/s1.time.txt /usr/bin/timeout -k 60 2400 \
+        $E/bin/step1.sh $in $O/s1 $real > $O/s1.out 2>&1
+      rc=$?; echo "$v $name s1 rc $rc wall $(( $(/bin/date +%s) - t0 ))" >> $P/smoke/units.log; [ $rc = 0 ] || return 0; touch $O/s1.DONE
+    fi
+  fi
+  for pass in pr pr-dv2snap; do
+    [ -f $O/$pass.DONE ] && continue
+    case $pass in pr) vm=dv2_split_move sp=true;; pr-dv2snap) vm=dv2_snap sp=false;; esac
+    t0=$(/bin/date +%s)
+    WC_VERTEX_METHOD=$vm DLVTX_SPACE=$sp SL7_SETUP=$SET PASS_ENV="$PE" $E/env/aurora/in-aurora-sl7.sh \
+      /usr/bin/time -v -o $O/$pass.time.txt /usr/bin/timeout -k 60 2400 $E/bin/step2.sh $T $O/$pass $real > $O/$pass.out 2>&1
+    rc=$?; echo "$v $name $pass rc $rc wall $(( $(/bin/date +%s) - t0 ))" >> $P/smoke/units.log
+    [ $rc = 0 ] && touch $O/$pass.DONE
+  done; }
+export -f one
+mkdir -p $P/smoke
+for v in $VARIANTS; do grep -v '^#' $LIST | sed "s/^/$v\t/"; done | tr '\t' ' ' | xargs -P 32 -L 1 bash -c 'one "$@"' _
+/bin/date -u
