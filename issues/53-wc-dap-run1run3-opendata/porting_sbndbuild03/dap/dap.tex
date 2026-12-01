@@ -1,0 +1,351 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage[switch]{lineno}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,urlcolor=blue!60!black,citecolor=blue!60!black]{hyperref}
+
+\renewcommand{\UrlBreaks}{\do\_\do-\do/}
+\graphicspath{{figures/}}
+\captionsetup{font=small,labelfont=bf}
+\setlist{itemsep=2pt,topsep=4pt}
+\newcommand{\nue}{\ensuremath{\nu_e}}
+\newcommand{\numu}{\ensuremath{\nu_\mu}}
+\newcommand{\POT}{\,POT}
+\newcommand{\docdb}[1]{\href{https://sbn-docdb.fnal.gov/cgi-bin/sso/ShowDocument?docid=#1}{SBN-docdb-#1}}
+\newcommand{\var}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\samdef}[1]{{\scriptsize\nolinkurl{#1}}}
+
+\title{Data Access Plan\\[4pt]
+\large Combined Run~1 and Run~3 Open Development BNB Samples\\
+for Validating Wire-Cell Pattern Recognition on Data and Simulation}
+\author{Haiwang Yu, Matteo Vicenzi, Xuyang Ning\\(Brookhaven National Laboratory)}
+\date{December 1, 2026 \quad (draft v0.1)}
+
+\begin{document}
+\maketitle
+\linenumbers
+
+\begin{abstract}
+\noindent
+We request approval to combine the two open BNB development (DEV) samples, Run~1 FixedDev and
+Run~3 FixedDev ($9.6\times10^{18}$\POT{} in total), in data/simulation comparisons of the
+Wire-Cell reconstruction. The purpose is technical: to calibrate the Wire-Cell chain and to find
+where Wire-Cell pattern recognition (WC-PR) behaves differently on data and on simulation, so the
+reconstruction and simulation can be fixed. No physics measurement is made from these samples. The
+request covers (i) the data/simulation comparisons already shown for Run~1 alone in the Wire-Cell
+\numu{} CC and \nue{} CC generic-selection updates, and (ii) the inputs of the Wire-Cell selection
+BDTs. No data beyond the two open DEV samples and the open beam-off sample are requested. We
+propose this as a Category~1 request (Policy~\S4.3), to be presented at the Sim/Reco working group.
+\end{abstract}
+
+%======================================================================
+\section{Introduction and purpose}
+\label{sec:intro}
+
+The Wire-Cell reconstruction for SBND runs from the TPC waveforms (noise filtering, signal
+processing), through 3D imaging, clustering and charge--light matching, to pattern recognition:
+the deep-learning neutrino vertex, track and shower separation, the $dQ/dx$ fit, particle
+identification, and the cosmic, \numu{} and \nue{} taggers. Two boosted-decision-tree (BDT)
+classifiers then give each neutrino candidate a \var{numu_score} and a \var{nue_score}. The
+generic inclusive \numu{} CC and \nue{} CC selections built on this chain are documented
+in~\docdb{49420} and~\docdb{49423}. The SBND-trained DL vertex is described in~\docdb{50199} and
+the SBND-retrained BDTs in~\docdb{50461}. The latest performance was shown at the Sim/Reco meeting
+of December~1, 2026 (M.~Vicenzi, X.~Ning).
+
+These comparisons so far use the Run~1 FixedDev sample alone ($4.62\times10^{18}$\POT). They show
+two issues we cannot yet explain:
+\begin{itemize}
+  \item \textbf{\numu{} shapes.} The BDT score separates signal from background well, but the data
+  and the prediction differ in shape. The reconstructed muon momentum is the clearest case. For
+  contained muons, data lie above the prediction from about 300\,MeV/$c$. For exiting muons (MCS
+  momentum), data lie above the prediction below about 1\,GeV/$c$ and below it above
+  (Figs.~\ref{fig:numu} and~\ref{fig:mup}).
+  \item \textbf{Charge scale.} The data $dQ/dx$ is 6--9\% higher than in simulation, already at
+  the signal-processing output on all three planes (Fig.~\ref{fig:dqdx}).
+  \begin{itemize}
+    \item The data/simulation ratio depends on the charge density: it is 1.02 at the Bragg peak
+    and 1.07--1.09 for a minimum-ionizing particle (MIP).
+    \item It depends on the track angle: about 6\% lower for tracks along the drift.
+    \item It differs between Run~1 and Run~3 by about 1\%, when each run is compared with
+    simulation separately.
+  \end{itemize}
+  The retrained \numu{} BDT is sensitive to this offset. A single factor of 1.071 on the simulated
+  charge is used for now as a temporary correction.
+\end{itemize}
+The \nue{} selection agrees with the prediction within its statistical uncertainty, but this is
+based on only 116 selected Run~1 candidates (88 with a reconstructed electron above 500\,MeV).
+
+Combining Run~1 and Run~3 roughly doubles the statistics. Scaling the Run~1 predictions to
+the combined $9.56\times10^{18}$\POT, about 37\,800 selected \numu{} CC candidates, 234 selected
+\nue{} CC candidates and 172 with an electron above 500\,MeV are expected. For \nue, the
+statistical uncertainty on the selected rate improves from 9.4\% to 6.5\%. This matters most for the \nue{}
+selection and for the tails of the BDT-input distributions, where the Run~1 comparisons are
+statistics limited. Combining the two runs also tells us which data/simulation differences are
+stable in time (and so belong to the simulation or the reconstruction) and which follow detector
+conditions. The study is a reconstruction calibration, not a physics analysis. Physics analyses
+that use the Wire-Cell selections will submit their own data access plans.
+
+%======================================================================
+\section{Samples}
+\label{sec:samples}
+
+All data and simulation are Gen2 (SBND software \texttt{v10\_14\_02} or later). They are
+reconstructed with the same Wire-Cell production, currently \emph{WCLocal2026Nov16} with the
+SBND-retrained BDTs (\nue: \var{nue_round4_ruleA_v2}; \numu: \var{numu_round3af}). From now on it
+will be \emph{WCLocal2026Nov30}, which adds a measured curved fiducial boundary for the cosmic
+taggers and moves the 1.071 charge correction from the BDT inputs to the signal-processing output
+of the simulation. The Wire-Cell trees are merged into the standard flat CAF files. Tables~\ref{tab:data}
+and~\ref{tab:mc} list the samples.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabularx}{\textwidth}{@{}lXrrr@{}}
+\toprule
+Sample & SAMWEB definition / runs & Events & POT & Spills / gates\\
+\midrule
+\multicolumn{5}{@{}l}{\emph{Beam-on, open development samples (requested to be combined)}}\\
+Run~1 FixedDev & \samdef{data_SBND2026A_SBND2026A_gen2_run1_BNBLight_Data_FixedDev_Respin_v10_14_02_04_flatcaf_sbnd};
+  runs 18255 and part of 18259 & 89\,946 & $4.62\times10^{18}$ & 959\,609\\
+Run~3 FixedDev & \samdef{data_SBND2026A_Gen2_Run3_BeamLight_Fixed_Dev_Data_v10_14_02_08_reco1_sbnd};
+  runs 20586--20597 & 109\,487 & $4.94\times10^{18}$ & 1\,410\,554\\
+\midrule
+\multicolumn{5}{@{}l}{\emph{Beam-off (non-BNB stream, open)}}\\
+Run~1 off-beam & \samdef{data_SBND2026A_gen2_InTime-Run1_v10_14_02_02_flatcaf_sbnd}, even runs only$^\dagger$ & 22\,894 & --- & 1\,163\,817\\
+\bottomrule
+\end{tabularx}
+\caption{Data samples. Events are those of the samples; POT and spills are those read by the
+Wire-Cell production, which misses one Run~1 file and five Run~3 files. $^\dagger$The odd-numbered beam-off runs were used to train the
+BDTs and are not used for evaluation. The blinded Run~1 BNB light-trigger set is \emph{not}
+requested and is not used.}
+\label{tab:data}
+\end{table}
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabularx}{\textwidth}{@{}lXrr@{}}
+\toprule
+Sample & Use & Events & POT\\
+\midrule
+BNB CV (GENIE + CORSIKA) & all comparisons & 500\,000 & $2.72\times10^{19}$\\
+\nue{} CC-filtered & \nue{} CC prediction (spills with a true \nue{} CC taken from here only) & 100\,003 & $2.06\times10^{21}$\\
+NC $\Delta$-radiative & rare-background check, optional & 13\,772 & ---\\
+\bottomrule
+\end{tabularx}
+\caption{Simulation samples. The BDT evaluation samples are independent of the training samples.}
+\label{tab:mc}
+\end{table}
+
+\paragraph{Normalization.} Each simulation sample is scaled to the beam-on POT. The BNB CV sample
+uses its full POT before the \nue{} CC spills are dropped, and the \nue{}-filtered sample uses its
+POT before filtering. The beam-off sample is scaled by $(1-f)\,G_\text{on}/G_\text{off}$, where
+$G$ are the spill/gate counts and $f=0.0725$ is the fraction of beam spills with a neutrino
+interaction. For the combined sample $G_\text{on}$ and the POT are the sums over Run~1 and Run~3.
+Each run is also normalized on its own, for the run-to-run comparisons of Sec.~\ref{sec:steps}.
+
+%======================================================================
+\section{Selections}
+\label{sec:sel}
+
+The Wire-Cell generic selection has three steps:
+\begin{enumerate}
+  \item \textbf{Beam candidate:} a charge--light match in the beam window [0.2, 2.2]\,$\mu$s that
+  is not tagged as a cosmic (through-going or stopping muon).
+  \item \textbf{Reconstructed vertex in the fiducial volume:} $|x|\le190$\,cm, $|y|\le190$\,cm,
+  $10\le z\le450$\,cm, excluding the cathode band $|x|\le5$\,cm and the corner $x<0$, $y>100$\,cm,
+  $z>250$\,cm.
+  \item \textbf{BDT score:} $\var{numu_score}>0.985$ (95\% purity) or $\var{nue_score}>3.06$
+  (82\% purity). The $e>500$\,MeV \nue{} variant also requires a reconstructed leading electron
+  shower above 500\,MeV.
+\end{enumerate}
+The comparisons use these selections at four levels: all beam candidates; candidates with the
+vertex in the FV, before the score cut (dominated by background for \nue{}); the selected
+candidates; and two control samples, the stopping-muon sample and the $\pi^0$ sample (two showers,
+\var{pio_kine}). Cuts are not tuned on the combined data.
+
+%======================================================================
+\section{Variables}
+\label{sec:vars}
+
+\subsection{Selection-level comparisons}
+These are the comparisons in the December~1 Wire-Cell \nue/\numu{} update, shown for Run~1 in
+Figs.~\ref{fig:numu}--\ref{fig:nue500}. The request is to make them with Run~1 and Run~3
+combined.
+\begin{itemize}
+  \item \textbf{\numu{} CC:} \var{numu_score} for all candidates in the FV; after the cut,
+  the reconstructed $E_\nu$, the leading muon momentum (all, contained by range, exiting by
+  MCS), the muon $\cos\theta_\text{beam}$ and length, the vertex $x,y,z$, and the number of
+  protons and of primary particles.
+  \item \textbf{\nue{} CC:} \var{nue_score} for all candidates in the FV (log scale); after the
+  cut, the reconstructed $E_\nu$, the leading electron-shower energy, and the vertex $x,y,z$; the
+  same after the $e>500$\,MeV requirement.
+  \item \textbf{Counts:} the selected candidates and the data/prediction ratio for each selection,
+  with statistical uncertainties only.
+\end{itemize}
+
+\subsection{BDT inputs and reconstruction quantities}
+To find where the differences above come from, we also request the inputs of the two BDTs, as
+in the data/simulation comparisons of the BDT retraining study (Figs.~\ref{fig:inputs} and
+\ref{fig:dqdx}):
+\begin{itemize}
+  \item \textbf{\numu{} BDT:} the 3 segment-level scores (\var{numu_1}, \var{numu_2},
+  \var{cosmict_10}) and the 71 candidate-level variables. In particular, the 7 $dQ/dx$ inputs
+  (\var{numu_cc_1_medium_dQ_dx}, and the front and end $dQ/dx$ of \var{cosmict_2},
+  \var{cosmict_3} and \var{cosmict_7}), the muon length and energy, and the cosmic-tagger flags.
+  \item \textbf{\nue{} BDT:} the 15 segment-level scores and the 243 candidate-level variables
+  (stem $dQ/dx$ \var{mip_medium_dQ_dx} and \var{mip_vec_dQ_dx_*}, \var{gap_flag} and
+  \var{gap_n_bad}, $\pi^0$ mass, shower energy, $dE/dx$ and topology). The comparison is made on
+  candidates in the FV for which the \nue{} tagger ran, and after the \nue{} score cut.
+  \item \textbf{Upstream of the BDTs:} the per-plane signal-processing charge along selected
+  tracks; the fitted $dQ/dx$ against residual range for stopping muons, in bins of track angle
+  and drift distance; and the reconstructed $\pi^0$ mass.
+\end{itemize}
+These quantities describe the detector response and the reconstruction. They are not physics
+observables of any analysis.
+
+%======================================================================
+\section{Data access steps}
+\label{sec:steps}
+
+\paragraph{Step 0 (already allowed).} Run~1 and Run~3 are each compared with simulation
+separately, as the policy allows for each DEV sample. Both runs must pass the same data-quality
+checks: input files against the SAMWEB definitions, POT and spill counts, and per-run event and
+candidate rates per POT.
+
+\paragraph{Step 1 (this request): combined comparisons.} The variables of Sec.~\ref{sec:vars} are
+compared between data and simulation for Run~1 and Run~3 combined, normalized by POT, with
+statistical uncertainties. For each variable we also compare the two runs with each other (shape
+and rate per POT) to separate time-dependent effects from stable ones.
+
+\paragraph{Uses of the results.} The results are used only to improve the Wire-Cell chain and its
+inputs:
+\begin{itemize}
+  \item the simulated charge response (the 6--9\% offset, and its dependence on charge density and
+  angle);
+  \item signal processing, imaging and clustering;
+  \item vertexing, track/shower separation and the taggers;
+  \item the fiducial boundary used by the cosmic taggers;
+  \item the BDT training (for example, replacing the temporary 1.071 factor).
+\end{itemize}
+Each change is validated on the same two samples. Any later Wire-Cell production (for example,
+WCLocal2026Nov30) is compared with the same samples under this plan.
+
+\paragraph{Out of scope.}
+\begin{itemize}
+  \item Any BNB beam-on data beyond the two open DEV samples, in particular the blinded Run~1 and
+  Run~2 BNB sets.
+  \item Cross-section extraction, unfolding, oscillation or new-physics fits, and systematic
+  uncertainty budgets for physics results.
+  \item Joint fits or comparisons with ICARUS data.
+  \item Tuning a physics analysis's signal definition or cuts on the combined data.
+\end{itemize}
+A physics analysis using the Wire-Cell selections, including any \nue{} appearance study, will
+submit its own data access plan and will treat these samples as its development data.
+
+\paragraph{Plots and presentation.} Results are shown within the collaboration (working group
+meetings, docdb). Plots carry an internal label. Public presentation follows the plot approval
+procedure (Policy~\S5.7) separately.
+
+%======================================================================
+\section{Summary of the request}
+\label{sec:summary}
+
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+Category & 1 (technical / calibration; minimal risk of biasing a physics analysis)\\
+Working group & Sim/Reco\\
+Data & Run~1 FixedDev + Run~3 FixedDev BNB ($9.6\times10^{18}$\POT), combined; Run~1 beam-off (even runs)\\
+Quantities & selection-level \numu{} CC and \nue{} CC distributions (Sec.~4.1); BDT inputs and
+upstream reconstruction quantities (Sec.~4.2)\\
+Restrictions & no other beam-on data; no physics measurement; internal plots only\\
+Purpose & Wire-Cell calibration and data/simulation consistency of WC-PR\\
+\bottomrule
+\end{tabularx}
+
+%======================================================================
+\clearpage
+\section*{Appendix: current comparisons, Run~1 FixedDev only}
+\addcontentsline{toc}{section}{Appendix}
+
+The figures below show the comparisons that this plan asks to repeat with Run~1 and Run~3
+combined. All use Run~1 FixedDev beam-on data ($4.62\times10^{18}$\POT) against the BNB CV
+simulation (and the \nue{}-filtered simulation for \nue), with the beam-off sample, production
+WCLocal2026Nov16 with the SBND-retrained BDTs. Uncertainties are statistical only.
+
+\begin{figure}[htbp]
+\centering
+\begin{subfigure}[t]{0.49\textwidth}\includegraphics[width=\linewidth]{numu_score}\caption{\var{numu_score}, candidates in the FV}\end{subfigure}
+\begin{subfigure}[t]{0.49\textwidth}\includegraphics[width=\linewidth]{numu_reco_enu}\caption{Reconstructed $E_\nu$, selected}\end{subfigure}\\
+\begin{subfigure}[t]{0.49\textwidth}\includegraphics[width=\linewidth]{numu_reco_mu_p}\caption{Leading muon momentum, selected}\end{subfigure}
+\begin{subfigure}[t]{0.49\textwidth}\includegraphics[width=\linewidth]{numu_mu_cos}\caption{Muon $\cos\theta_\text{beam}$, selected}\end{subfigure}
+\caption{\numu{} CC selection, Run~1. The score cut is at 0.985 (dashed line in (a)).}
+\label{fig:numu}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\begin{subfigure}[t]{0.49\textwidth}\includegraphics[width=\linewidth]{numu_mu_p_contained}\caption{Contained muons (range)}\end{subfigure}
+\begin{subfigure}[t]{0.49\textwidth}\includegraphics[width=\linewidth]{numu_mu_p_exiting}\caption{Exiting muons (MCS)}\end{subfigure}
+\caption{Reconstructed muon momentum of selected \numu{} CC candidates, Run~1. Contained: data
+above the prediction from about 300\,MeV/$c$. Exiting: data above the prediction below about
+1\,GeV/$c$, below it above.}
+\label{fig:mup}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\begin{subfigure}[t]{0.49\textwidth}\includegraphics[width=\linewidth]{nue_score}\caption{\var{nue_score}, candidates in the FV}\end{subfigure}
+\begin{subfigure}[t]{0.49\textwidth}\includegraphics[width=\linewidth]{nue_reco_enu}\caption{Reconstructed $E_\nu$, selected}\end{subfigure}\\
+\begin{subfigure}[t]{0.49\textwidth}\includegraphics[width=\linewidth]{nue_reco_e}\caption{Leading electron-shower energy, selected}\end{subfigure}
+\caption{\nue{} CC selection, Run~1 (116 selected candidates). The score cut is at 3.06.}
+\label{fig:nue}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\begin{subfigure}[t]{0.49\textwidth}\includegraphics[width=\linewidth]{nue500_reco_enu}\caption{Reconstructed $E_\nu$}\end{subfigure}
+\begin{subfigure}[t]{0.49\textwidth}\includegraphics[width=\linewidth]{nue500_reco_e}\caption{Leading electron-shower energy}\end{subfigure}
+\caption{\nue{} CC selection with a reconstructed electron above 500\,MeV, Run~1 (88 candidates).}
+\label{fig:nue500}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\begin{subfigure}[t]{0.49\textwidth}\includegraphics[width=\linewidth]{in_numu1_dqdx}\caption{\var{numu_cc_1_medium_dQ_dx}, all segments}\end{subfigure}
+\begin{subfigure}[t]{0.49\textwidth}\includegraphics[width=\linewidth]{in_cosmict2_end}\caption{\var{cosmict_2} $dQ/dx$ at the track end}\end{subfigure}\\
+\begin{subfigure}[t]{0.49\textwidth}\includegraphics[width=\linewidth]{in_nue_mip_dqdx}\caption{\nue{} stem $dQ/dx$ (\var{mip_medium_dQ_dx}), selected}\end{subfigure}
+\begin{subfigure}[t]{0.49\textwidth}\includegraphics[width=\linewidth]{in_nue_gap}\caption{\nue{} \var{gap_flag}, selected}\end{subfigure}\\
+\begin{subfigure}[t]{0.49\textwidth}\includegraphics[width=\linewidth]{in_pi0_mass}\caption{Reconstructed $\pi^0$ mass, $\pi^0$ sample}\end{subfigure}
+\caption{Examples of BDT inputs and control distributions, Run~1. In (a) and (b) the solid line is
+the simulation with the charge scaled by 1.071 and the dashed line the simulation as produced.}
+\label{fig:inputs}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{in_overview}
+\caption{Shape agreement of all \nue{} BDT inputs, Run~1, candidates in the FV for which the
+\nue{} tagger ran: significance of the data/prediction shape difference per variable, statistical
+uncertainty only. The largest deviations (\var{gap_n_bad}, \var{vis_2_min_medium_dQ_dx},
+\var{mip_vec_dQ_dx_*}) are among the targets of this plan.}
+\label{fig:overview}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.7\textwidth]{x_sp_plane_tracks}
+\caption{Charge scale: per-track median $dQ/dx$ of 10 simulated and 10 Run~1 \numu{} CC
+tracks, one muon track longer than 100\,cm per event. The data/simulation difference is already
+present at the signal-processing output on each plane (U, V, W) and remains after the track fit.}
+\label{fig:dqdx}
+\end{figure}
+
+\end{document}
