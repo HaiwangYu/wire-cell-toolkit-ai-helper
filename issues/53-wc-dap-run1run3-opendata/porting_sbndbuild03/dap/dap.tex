@@ -24,10 +24,8 @@
 \newcommand{\var}[1]{\texttt{\detokenize{#1}}}
 \newcommand{\samdef}[1]{{\scriptsize\nolinkurl{#1}}}
 
-\title{Data Access Plan\\[4pt]
-\large Combined Run~1 and Run~3 Open Development BNB Samples\\
-for Validating Wire-Cell Pattern Recognition on Data and Simulation}
-\author{Haiwang Yu, Matteo Vicenzi, Xuyang Ning\\(Brookhaven National Laboratory)}
+\title{Data Access Plan: Wire-Cell Pattern Recognition Validation}
+\author{Matteo Vicenzi, Xuyang Ning, Haiwang Yu\\(Brookhaven National Laboratory)}
 \date{December 1, 2026 \quad (draft v0.1)}
 
 \begin{document}
@@ -62,7 +60,7 @@ the SBND-retrained BDTs in~\docdb{50461}. The latest performance was shown at th
 of December~1, 2026 (M.~Vicenzi, X.~Ning).
 
 These comparisons so far use the Run~1 FixedDev sample alone ($4.62\times10^{18}$\POT). They show
-two issues we cannot yet explain:
+three issues we cannot yet explain:
 \begin{itemize}
   \item \textbf{\numu{} shapes.} The BDT score separates signal from background well, but the data
   and the prediction differ in shape. The reconstructed muon momentum is the clearest case. For
@@ -80,6 +78,13 @@ two issues we cannot yet explain:
   \end{itemize}
   The retrained \numu{} BDT is sensitive to this offset. A single factor of 1.071 on the simulated
   charge is used for now as a temporary correction.
+  \item \textbf{$\pi^0$ mass shape.} In the $\pi^0$ control sample (two reconstructed showers), the
+  data are about 20\% below the prediction (2\,220 candidates against about 2\,790 expected), and
+  the deficit is not uniform in mass. From about 30 to 150\,MeV/$c^2$, including the nominal
+  $\pi^0$ peak, data/prediction is 0.6--0.8. Just above the peak, at 150--165\,MeV/$c^2$, it is
+  1.2--1.35. The reconstructed peak in data is therefore broader and sits at a higher mass than in
+  the simulation (Fig.~\ref{fig:inputs}e), which points to a difference in the shower energy
+  scale or resolution.
 \end{itemize}
 The \nue{} selection agrees with the prediction within its statistical uncertainty, but this is
 based on only 116 selected Run~1 candidates (88 with a reconstructed electron above 500\,MeV).
