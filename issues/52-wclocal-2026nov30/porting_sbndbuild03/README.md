@@ -61,3 +61,22 @@ Clusters 31144064, 87658885, 31144086, 94666365, 94666366, 94666370. **14/14 OK*
   - Nov30 with box FV = Nov16 grid, 101/101 rows identical except `numu_score` / `numu_1_score` (BDT).
 - Cost (CPU-s per event, all steps): mc-cv 81 (step 1 60), mc-nuecc 182 (step 1 77), mc-ncdr ~165 (1-event pairs),
   beam-off 12, run3bnb 19, opendata 22.
+
+## P5 (2026-12-01/02) and the persistent copy
+
+Every Nov16 FermiGrid pair rerun: 63,454 pairs, 863,178 CAF events, **25 without Wire-Cell output** (52 in Nov16).
+Tally and clusters on issue 52. Persistent copy, lists and README (modeled on Nov16's):
+`/pnfs/sbnd/persistent/users/yuhw/prod-fermigrid/WCLocal2026Nov30/` (63,416 merged CAFs, 755.4 GB, all ADLER32-identical
+to scratch; beam-off train/eval halves file-for-file as Nov16).
+
+Scripts, in order (lists in `/exp/sbnd/data/users/yuhw/wclocal-nov30/lists/`):
+1. `p5-final.py <lists> [procs]`: final state of every pair (first try, retry, 8 GB recovery) →
+   `final-pairs.tsv`, `p5-not-ok-pairs.tsv` (225 rows), `caf-copy-plan.tsv` (63,416 CAFs; 19 from `-mem8g`).
+2. `caf-copy.sh copy|verify` (only writes under `WCLocal2026Nov30/`): 63,416/63,416 OK.
+3. `make-catalog-30.py <lists> <out> [procs]` (wire-cell-python venv, for uproot): pairs / status / events lists.
+   The run/subrun/event of OK pairs come from the Nov16 events lists (same official CAFs); 225 pairs read from the
+   CAF, plus 150 random check pairs, all agree.
+4. `make-beamoff-split-30.py <catalog> <out>`: odd runs → train (572 files), even → eval (486); same as Nov16.
+
+Notes: the 5 Nov16 step-2 crash pairs (#49) are OK here (no fix in this WCT; MC input changed with ×1.071).
+The step-1 segfaults moved with the MC step-1 rerun (6 of 12 MC pairs were also PARTIAL in Nov16).
