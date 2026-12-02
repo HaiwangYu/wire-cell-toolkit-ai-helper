@@ -32,6 +32,8 @@ case $WHAT in
          SPECS=("mc-cv full 6" "mc-nuecc full 4" "mc-ncdr full 24 WC_TIMEOUT_STEP2_BASE=3600"
                 "beam-off step2 3" "run3bnb step2 2" "opendata step2 2"
                 "beam-off full 1" "run3bnb full 1" "opendata full 1") ;;
+  retry) TAG=WCLocal2026Nov30   # P5 retries, lists/retry-<s>-full.tsv: pairs with neither <id>.done nor the four outputs, 1 per job
+         SPECS=("mc-cv full 1" "mc-nuecc full 1") ;;
   *) echo "unknown $WHAT" >&2; exit 2 ;;
 esac
 # ONLY="mc-cv:full opendata:step2" resubmits just those groups; VERBOSE=1 shows the whole jobsub/condor output.
