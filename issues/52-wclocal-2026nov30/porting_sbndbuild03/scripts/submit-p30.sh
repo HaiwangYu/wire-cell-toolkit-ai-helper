@@ -34,15 +34,20 @@ case $WHAT in
                 "beam-off full 1" "run3bnb full 1" "opendata full 1") ;;
   retry) TAG=WCLocal2026Nov30   # P5 retries, lists/retry-<s>-full.tsv: pairs with neither <id>.done nor the four outputs, 1 per job
          SPECS=("mc-cv full 1" "mc-nuecc full 1") ;;
+  recover) TAG=WCLocal2026Nov30   # as Nov16: pairs whose step 1 or 2 was killed at the 4 GB slot limit (rc 137),
+         # lists/recover-<s>-<mode>.tsv, 8000 MB, 1 per job, into <s>-mem8g/ so the first try's outputs stay as they are
+         MEM=8000MB; SUF=-mem8g
+         SPECS=("mc-cv full 1" "mc-nuecc full 1" "beam-off full 1" "run3bnb full 1" "beam-off step2 1" "opendata step2 1") ;;
   *) echo "unknown $WHAT" >&2; exit 2 ;;
 esac
 # ONLY="mc-cv:full opendata:step2" resubmits just those groups; VERBOSE=1 shows the whole jobsub/condor output.
 for s in "${SPECS[@]}"; do
   set -- $s; f=$R/lists/$WHAT-$1-$2.tsv
+  [ -f "$f" ] || { echo "== $1 $2: no list"; continue; }
   [ -n "${ONLY:-}" ] && [[ " $ONLY " != *" $1:$2 "* ]] && continue
   unset WC_TIMEOUT_STEP2_BASE; [ -n "${4:-}" ] && export "$4"
-  if [ $2 = full ]; then export WC_GRID_MODE=full WC_GRID_MEMORY=4000MB WC_GRID_LIFETIME=8h WC_GRID_DISK=15GB
-  else export WC_GRID_MODE=step2 WC_GRID_MEMORY=4000MB WC_GRID_LIFETIME=6h WC_GRID_DISK=10GB; fi
+  if [ $2 = full ]; then export WC_GRID_MODE=full WC_GRID_MEMORY=${MEM:-4000MB} WC_GRID_LIFETIME=8h WC_GRID_DISK=15GB
+  else export WC_GRID_MODE=step2 WC_GRID_MEMORY=${MEM:-4000MB} WC_GRID_LIFETIME=6h WC_GRID_DISK=10GB; fi
   echo "== $1 ($2, $(grep -vc '^#' "$f") pairs, $3 per job, $WC_GRID_MEMORY${4:+, $4})"
-  bin/submit.sh "$TARBALL" "$f" "$3" "$1" $TAG $DRY 2>&1 | if [ -n "${VERBOSE:-}" ]; then cat; else grep -E "submitted to cluster|Use job id|^20|rror|jobsub_submit"; fi
+  bin/submit.sh "$TARBALL" "$f" "$3" "$1${SUF:-}" $TAG $DRY 2>&1 | if [ -n "${VERBOSE:-}" ]; then cat; else grep -E "submitted to cluster|Use job id|^20|rror|jobsub_submit"; fi
 done
