@@ -57,7 +57,7 @@ classifiers then give each neutrino candidate a \var{numu_score} and a \var{nue_
 generic inclusive \numu{} CC and \nue{} CC selections built on this chain are documented
 in~\docdb{49420} and~\docdb{49423}. The SBND-trained DL vertex is described in~\docdb{50199} and
 the SBND-retrained BDTs in~\docdb{50461}. The latest performance was shown at the Sim/Reco meeting
-of December~1, 2026 (M.~Vicenzi, X.~Ning).
+of December~1, 2026 (M.~Vicenzi, X.~Ning;~\docdb{50464}).
 
 These comparisons so far use the Run~1 FixedDev sample alone ($4.62\times10^{18}$\POT). They show
 three issues we cannot yet explain:
@@ -114,11 +114,10 @@ Wire-Cell selections will submit their own data access plans.
 \label{sec:samples}
 
 All data and simulation are Gen2 (SBND software \texttt{v10\_14\_02} or later). They are
-reconstructed with the same Wire-Cell production, currently \emph{WCLocal2026Nov16} with the
-SBND-retrained BDTs (\nue: \var{nue_round4_ruleA_v2}; \numu: \var{numu_round3af}). From now on it
-will be \emph{WCLocal2026Nov30}, which adds a measured curved fiducial boundary for the cosmic
-taggers and moves the 1.071 charge correction from the BDT inputs to the signal-processing output
-of the simulation. The Wire-Cell trees are merged into the standard flat CAF files. Tables~\ref{tab:data}
+reconstructed with the same Wire-Cell production, which includes the SBND-retrained BDTs. The
+next production adds a measured curved fiducial boundary for the cosmic taggers and moves the 1.071
+charge correction from the BDT inputs to the signal-processing output of the simulation. The
+Wire-Cell trees are merged into the standard flat CAF files. Tables~\ref{tab:data}
 and~\ref{tab:mc} list the samples.
 
 \begin{table}[htbp]
@@ -159,18 +158,24 @@ NC $\Delta$-radiative & rare-background check, optional & 13\,772 & ---\\
 \label{tab:mc}
 \end{table}
 
-\paragraph{Normalization.} Each simulation sample is scaled to the beam-on POT. The BNB CV sample
-uses its full POT before the \nue{} CC spills are dropped, and the \nue{}-filtered sample uses its
-POT before filtering. The beam-off sample is scaled by $(1-f)\,G_\text{on}/G_\text{off}$, where
-$G$ are the spill/gate counts and $f=0.0725$ is the fraction of beam spills with a neutrino
-interaction. For the combined sample $G_\text{on}$ and the POT are the sums over Run~1 and Run~3.
-Each run is also normalized on its own, for the run-to-run comparisons of Sec.~\ref{sec:steps}.
+\paragraph{Normalization.} For MC/data comparisons, each simulation sample is scaled to the
+beam-on POT. True \nue{} CC interactions are rare in the BNB CV sample, so the \nue{} CC prediction
+would be limited by simulation statistics. A \nue{} CC-filtered sample, with about 75 times the POT
+of the BNB CV sample (Table~\ref{tab:mc}), is therefore used for it. For the \nue{} selection only,
+the spills with a true \nue{} CC interaction are dropped from the BNB CV sample and taken from the
+filtered sample instead, so that they are not counted twice. The BNB CV sample is then scaled with
+its full POT, before these spills are dropped, and the filtered sample with its POT before
+filtering. The \numu{} selection uses the BNB CV sample alone. The beam-off
+sample is scaled by $(1-f)\,G_\text{on}/G_\text{off}$, where $G$ are the spill/gate counts and
+$f=0.0725$ is the fraction of beam spills with a neutrino interaction. For the combined sample,
+$G_\text{on}$ and the POT will be the sums over Run~1 and Run~3. Each run will also be normalized
+on its own, for the comparisons between Run~1 and Run~3 of Sec.~\ref{sec:steps}.
 
 %======================================================================
 \section{Selections}
 \label{sec:sel}
 
-The Wire-Cell generic selection has three steps:
+The Wire-Cell generic neutrino selection has three steps:
 \begin{enumerate}
   \item \textbf{Beam candidate:} a charge--light match in the beam window [0.2, 2.2]\,$\mu$s that
   is not tagged as a cosmic (through-going or stopping muon).
@@ -181,10 +186,10 @@ The Wire-Cell generic selection has three steps:
   (82\% purity). The $e>500$\,MeV \nue{} variant also requires a reconstructed leading electron
   shower above 500\,MeV.
 \end{enumerate}
-The comparisons use these selections at four levels: all beam candidates; candidates with the
-vertex in the FV, before the score cut (dominated by background for \nue{}); the selected
-candidates; and two control samples, the stopping-muon sample and the $\pi^0$ sample (two showers,
-\var{pio_kine}). Cuts are not tuned on the combined data.
+These are the general steps; any other cuts are applied downstream of them. The two control
+samples are the stopping-muon sample and the $\pi^0$ sample. The $\pi^0$ sample does not follow this
+flow: it uses no BDT, but a series of cuts directly on the candidate photon pair
+(\var{pio_kine}). Cuts are not tuned on the combined data.
 
 %======================================================================
 \section{Variables}
@@ -256,7 +261,7 @@ inputs:
   \item the BDT training (for example, replacing the temporary 1.071 factor).
 \end{itemize}
 Each change is validated on the same two samples. Any later Wire-Cell production (for example,
-WCLocal2026Nov30) is compared with the same samples under this plan.
+the next one, Sec.~\ref{sec:samples}) is compared with the same samples under this plan.
 
 \paragraph{Out of scope.}
 \begin{itemize}
@@ -297,8 +302,8 @@ Purpose & Wire-Cell calibration and data/simulation consistency of WC-PR\\
 
 The figures below show the comparisons that this plan asks to repeat with Run~1 and Run~3
 combined. All use Run~1 FixedDev beam-on data ($4.62\times10^{18}$\POT) against the BNB CV
-simulation (and the \nue{}-filtered simulation for \nue), with the beam-off sample, production
-WCLocal2026Nov16 with the SBND-retrained BDTs. Uncertainties are statistical only.
+simulation (and the \nue{}-filtered simulation for \nue), with the beam-off sample, from the
+current Wire-Cell production with the SBND-retrained BDTs. Uncertainties are statistical only.
 
 \begin{figure}[htbp]
 \centering
