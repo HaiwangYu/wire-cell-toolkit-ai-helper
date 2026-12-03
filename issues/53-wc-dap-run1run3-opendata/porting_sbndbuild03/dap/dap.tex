@@ -96,8 +96,18 @@ statistical uncertainty on the selected rate improves from 9.4\% to 6.5\%. This 
 selection and for the tails of the BDT-input distributions, where the Run~1 comparisons are
 statistics limited. Combining the two runs also tells us which data/simulation differences are
 stable in time (and so belong to the simulation or the reconstruction) and which follow detector
-conditions. The study is a reconstruction calibration, not a physics analysis. Physics analyses
-that use the Wire-Cell selections will submit their own data access plans.
+conditions.
+
+The \numu{} CC selection already has high statistics in Run~1 alone, so for \numu{} the gain is not
+mainly statistical. Using the combined samples for \numu{} as well:
+\begin{itemize}
+  \item gives one consistent validation workflow for \numu{} and \nue{}: the same samples,
+  selections and comparisons for both;
+  \item allows the \numu{} selection to be compared run by run (rate per POT and shapes), to see
+  how much it varies with detector conditions.
+\end{itemize}
+The study is a reconstruction calibration, not a physics analysis. Physics analyses that use the
+Wire-Cell selections will submit their own data access plans.
 
 %======================================================================
 \section{Samples}
@@ -219,6 +229,11 @@ observables of any analysis.
 %======================================================================
 \section{Data access steps}
 \label{sec:steps}
+
+We do not currently plan to publish a dedicated technical paper on WC-PR alone. The WC-PR
+performance will be presented together with the follow-up physics analyses, which will submit their
+own data access plans. This work serves only as the foundation for those analyses, so this plan
+requests access to the open DEV samples only.
 
 \paragraph{Step 0 (already allowed).} Run~1 and Run~3 are each compared with simulation
 separately, as the policy allows for each DEV sample. Both runs must pass the same data-quality
