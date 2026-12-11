@@ -1,0 +1,303 @@
+\documentclass[11pt]{article}
+\usepackage[margin=0.9in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
+\renewcommand{\UrlBreaks}{\do\_\do-\do/\do.}
+\setlist{itemsep=2pt,topsep=4pt}
+\newcommand{\f}[1]{\nolinkurl{#1}}
+\sloppy
+\newcommand{\todo}[1]{\textcolor{red!70!black}{[#1]}}
+\newcommand{\decide}[1]{\textcolor{orange!80!black}{\textbf{Owner decision:} #1}}
+
+\title{Merging the local Wire-Cell production into the official SBND software\\[2pt]
+\large status and plan (ai-helper \#54)}
+\author{porting\_sbndbuild03, for H.~Yu}
+\date{December 11, 2026 \quad (v0.1)}
+
+\begin{document}
+\maketitle
+
+\noindent\textbf{Goal.} Run the chain of the latest local production, \emph{WCLocal2026Nov30} (ai-helper \#52), from the
+official SBND software: wire-cell-toolkit $\to$ larwirecell $\to$ larsoft $\to$ sbncode $\to$ sbndcode, on two lines:
+\begin{itemize}
+  \item sbndcode \f{production/sbnd-gen2}: the fixed Gen2 line (today \f{v10_14_02_11_01});
+  \item sbndcode \f{develop}: the rolling line toward the Gen3 production.
+\end{itemize}
+
+\noindent\textbf{Status in one look.}
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+Step 1, inventory & Done (Sec.~\ref{sec:inv}). \\
+Step 2, toolkit & Nov30 ran \f{27475fb8} (PR \#555 head), \emph{not} 0.38.3. Same cfg and physics code as today's master
+  \f{93fae5ed}; a new toolkit tag is needed (Sec.~\ref{sec:wct}). \\
+Step 2, larwirecell & \f{sbnd-wc-flatcaf} \f{ad5d942} is our latest; nothing of it is upstream. Draft PR waits for the
+  FrameShift decision (Sec.~\ref{sec:lwc}). \\
+Step 2, jsonnet/fcl & All 22 toolkit cfg files are in wire-cell-toolkit/cfg; the 5 step-1 fcl are only in
+  \f{wcp-porting-img}; 8 jsonnet files clash with older sbndcode copies. Reported, owner decides later
+  (Sec.~\ref{sec:cfg}). \\
+Step 2, workflow & sbnd-wirecell-production tag \f{0.1} = Nov30 (Sec.~\ref{sec:wf}). \\
+Step 3, plan & Sec.~\ref{sec:plan}. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+%======================================================================
+\section{Step 1: what Nov30 ran}
+\label{sec:inv}
+
+The Nov30 grid tarball (\f{wcgrid-wcl1130-9e435e2.tar.gz}) records its sources in \f{TARBALL-PROVENANCE.txt}
+(copied to \f{inventory/}). The jobs ran inside the UPS stack \texttt{\detokenize{sbndcode v10_14_02_03 e26:prof}}, with the local builds
+in front of it.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}llX@{}}
+\toprule
+Component & Version & Notes \\
+\midrule
+wire-cell-toolkit & \f{27475fb8} & PR \#555 head (curved FV). Built into \f{wclocal-nov30/opt}. \\
+larwirecell & \f{sbnd-wc-flatcaf} \f{ad5d942} & fork HaiwangYu/larwirecell; nominal UPS version \f{v10_01_28}, the Nov16
+  libraries with RPATH to the Nov30 toolkit (no header change). \\
+step-1 fcl & wcp-porting-img \f{88cb05aa} & \f{sbnd/*.fcl} (Sec.~\ref{sec:cfg}). \\
+step-0 fcl & sbndcode (official) & \f{run_frameshift.fcl}, writes a FrameShift copy of each data reco1 file. \\
+wire-cell-data & \f{abdfb9f} & d50 effective-boundary surface, DV2 bundle \f{dv2max/sbnd/aurora_space}, SCN vertex model,
+  photodet model. \\
+BDT weights & sbnd-wirecell-bdt \f{0f13988} & \f{nue_round4_ruleA_v2/wirecell/main} (16 files),
+  \f{numu_round3af/wirecell} (4 files), placed in front of wire-cell-data. \\
+DL vertex & uboone UPS \texttt{\detokenize{scn v01_00_00}} & SCN python + torch; model \f{uboone/scn_vtx/*.pth}. \\
+python (DV2) & \f{pydv2} & lightgbm 4.6.0, threadpoolctl, scipy 1.13.1, shipped in the tarball (not in the stack). \\
+workflow & sbnd-wirecell-production \f{0.1} & steps 0--3, CAF merge and validation (Sec.~\ref{sec:wf}). \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\paragraph{The chain.}
+\begin{enumerate}
+  \item \textbf{Step 0 (data only)}: \texttt{\detokenize{lar -c run_frameshift.fcl}} on reco1 $\to$ a reco1 copy with the
+    \f{sbnd::timing::FrameShiftInfo} product.
+  \item \textbf{Step 1}: \texttt{\detokenize{lar -c wcls-img-clus-matching{,-data}.fcl}} on reco1: imaging, clustering, Q/L matching,
+    all-APA clustering, truth labels $\to$ \f{qlpctree.tar.gz}. MC only: the SP input is scaled by 1.071 through a
+    generated jsonnet wrapper around \f{wclsCookedFrameSource:sigs} (\f{frame_scale}, \f{summary_scale}).
+  \item \textbf{Step 2}: standalone \texttt{\detokenize{wire-cell -c pgrapher/experiment/sbnd/wct-pr.jsonnet}} on the tar, two passes
+    (\f{dv2_split_move}, \f{dv2_snap}), curved FV d50/poly, the BDT sets above $\to$ \f{tracking-pr.root}.
+  \item \textbf{Step 3}: \f{merge-caf.py} appends the Wire-Cell trees (\f{recTreeWireCell},
+    \f{recTreeWireCell_dv2snap}, \f{recTreeWireCell_info}) to the official flat CAF; \f{validate-merge.py} checks it.
+\end{enumerate}
+
+\paragraph{Configuration actually loaded.} Resolved with the job's own \f{WIRECELL_PATH}
+(\f{scripts/resolve-jsonnet.py}; lists in \f{inventory/step{1,2}-jsonnet-files.txt}):
+\begin{itemize}
+  \item 22 files from wire-cell-toolkit \f{cfg/}: \f{wirecell.jsonnet}, \f{pgraph.jsonnet},
+    \f{pgrapher/common/{clus,funcs,params,tools}.jsonnet}, and in \f{pgrapher/experiment/sbnd/}:
+    \f{cathode_fiducial}, \f{clus}, \f{curved_fiducial}, \f{curved_fiducial_profiles}, \f{dead_regions}, \f{img},
+    \f{params}, \f{particle_dataset}, \f{pmt_nonlinearity_params}, \f{qlmatching}, \f{sbnd-pr-stage}, \f{simparams},
+    \f{wcls-img-clus-matching}, \f{wcls-img-clus-matching-pr-lib}, \f{wct-pr} (\f{.jsonnet}) and
+    \f{sbnd-pmt-channels.json};
+  \item 1 thin wrapper in wcp-porting-img (\f{sbnd/wcls-img-clus-matching.jsonnet}, only re-exports the toolkit file);
+  \item 1 data file: \f{wire-cell-data/sbnd/sbnd-effective-boundary-d50-v1.json}.
+\end{itemize}
+No sbndcode jsonnet is loaded: in the job the toolkit \f{cfg/} is the 2nd \f{WIRECELL_PATH} entry, in front of
+sbndcode's.
+
+\paragraph{larwirecell components used.} From the step-1 fcl \f{inputers} and the jsonnet:
+\f{wclsCookedFrameSource}, \f{wclsOpHitSource} (two, one per TPC), \f{wclsTensorSetLabeler} (\f{labeler_truth}),
+\f{wclsTruthInformationAttacher} (four), \f{wclsTensorSetMetadataAttacher}, and the \f{respondToOpenInputFile}
+forwarding in \f{WireCellToolkit_module} / \f{WCLS_tool} (the input file name in the tar).
+The Q/L matching is the \emph{toolkit} \f{QLMatching}, not larwirecell's \f{wclsQLMatching}.
+
+%======================================================================
+\section{Step 2: component by component}
+
+\subsection{wire-cell-toolkit}
+\label{sec:wct}
+\begin{itemize}
+  \item Nov30 ran \f{27475fb8}, the head of PR \#555 (curved FV), merged on 2026-12-02 as \f{93fae5ed}, today's master.
+  \item \f{27475fb8} vs master \f{93fae5ed}: no difference in \f{cfg/} or physics code; 6 files differ, all build
+    fixes (\f{Spdlog.h} with bundled fmt, two \f{spng} sources, two doctests, README).
+  \item The 0.38.x tags (0.38.0--0.38.3) are on a release line; none contains the curved FV. 0.38.3 = the 0.38.0 code
+    plus build fixes. So \textbf{Nov30 is not 0.38.3}; it is ``0.38.3 + PR \#555''.
+  \item Needed: a toolkit tag from master (0.38.4 or 0.39.0) that the larwirecell PRs can require. \todo{ask the toolkit
+    maintainers}
+  \item UPS on CVMFS: \texttt{\detokenize{wirecell v0_38_3}} exists for \f{e28} only; \f{v0_32_2} (the Gen2 stack) and \f{v0_37_1}
+    (sbndcode develop) are \f{e26}.
+\end{itemize}
+
+\subsection{larwirecell}
+\label{sec:lwc}
+\begin{itemize}
+  \item \f{sbnd-wc-flatcaf} \f{ad5d942} is the latest of our larwirecell work, and what Nov30 ran.
+  \item 33 commits, none upstream (\texttt{\detokenize{git cherry}}), on top of LArSoft develop \f{58bc3fb} (2026-01-13). Upstream develop
+    has 71 commits since (now \f{v11_01_01} for larsoft \f{v11_02_00}, requires \texttt{\detokenize{wirecell v0_38_3}}).
+  \item The Gen2 stack uses the patch branch \f{v10_14_02_br} (\f{v10_01_26_03}, \texttt{\detokenize{wirecell v0_32_2}}). It forked
+    from develop at \f{v10_01_26} (2025-12-05), so it also lacks the aiml labeling and qlmatch work that went into
+    develop afterwards.
+  \item Content: production components (Sec.~\ref{sec:inv}); development tools (\f{FilterEventID}, a copy of
+    L.~Tung's sbndcode module; \f{SBNDOpDetDumper} and a 1.8k-line dump fcl); larwirecell \f{qlmatch} changes (not used
+    by Nov30).
+  \item Trial rebase on develop (local worktree, nothing pushed): conflicts only in \f{ups/product_deps} and one
+    trivial one in \f{QLMatching.cxx} (factory rename next to a new \f{pragma}); stopped at \f{FilterEventID}
+    (\f{Modules/CMakeLists.txt}), not needed upstream.
+  \item \textbf{Blocker for upstream: the \f{sbnobj} dependency.} Its only use: \f{wclsOpHitSource} and
+    \f{wclsOpFlashSource} read \f{sbnd::timing::FrameShiftInfo::FrameApplyAtCaf()} (ns) each event and pass it on as
+    the tensor-set metadata \f{frame_apply_at_caf}; the toolkit (\f{FlashTensorToOpticalPCs}) adds it to every
+    flash/hit time. LArSoft cannot depend on sbnobj.
+\end{itemize}
+
+\paragraph{FrameShift without writing a corrected art file: options.}
+In all options the sbndcode FrameShift producer runs \emph{in the same lar job} as the Wire-Cell module, so step 0 and its
+copy of the reco1 file go away.
+\begin{enumerate}
+  \item[\textbf{A.}] \textbf{Generic scalar in larwirecell, SBND adapter in sbndcode (recommended).}
+    \f{wclsOpHitSource}/\f{wclsOpFlashSource} get a \f{frame_shift_tag}: they read an \f{art::Handle<double>}
+    (ns) and forward it as \f{frame_apply_at_caf} (0 when the tag is empty or the product is absent, as today).
+    sbndcode adds a tiny producer (or one extra \f{put} in its FrameShift module) that turns \f{FrameShiftInfo}
+    into that \f{double}. larwirecell stays experiment-neutral; the SBND type stays where sbnobj already is.
+    Job path: \f{frameshift} $\to$ \f{frameshiftscalar} $\to$ \f{sig2img}, \f{--no-output}.
+  \item[\textbf{B.}] \textbf{SBND metadata filter in sbndcode.} sbndcode builds a small WCT plugin library with a
+    component that is both an art-event visitor and an \f{ITensorSetFilter}: it reads \f{FrameShiftInfo} and adds
+    \f{frame_apply_at_caf} to the tensor set coming out of \f{wclsOpHitSource}. No larwirecell change beyond removing
+    sbnobj, but sbndcode then hosts Wire-Cell plugin code (a new build pattern there), and the jsonnet gains a node.
+  \item[\textbf{C.}] \textbf{Keep reading sbnobj, behind a build option.} \f{__has_include} already exists; upstream
+    builds would never see the header. Simplest, but SBND would need its own larwirecell build to get the shift;
+    not usable from the official stack.
+\end{enumerate}
+\decide{A, B or C; then the draft PR scope (production subset to develop; also \f{v10_14_02_br}?).}
+
+\subsection{jsonnet and fcl}
+\label{sec:cfg}
+\begin{itemize}
+  \item \textbf{jsonnet:} all 22 toolkit files are in wire-cell-toolkit \f{cfg/} at master; nothing to move.
+  \item \textbf{fcl:} the step-1 chain is only in wcp-porting-img:
+    \f{wcls-img-clus-matching.fcl} $\to$ \f{wcls-img-clus-matching-pr-hits.fcl} $\to$
+    \f{wcls-img-clus-matching-pr-flash.fcl} (MC), and \f{wcls-img-clus-matching-data.fcl} $\to$
+    \f{-pr-data-hits.fcl} $\to$ \f{-pr-flash-data.fcl} $\to$ \f{-pr-flash.fcl} (data). They include sbndcode
+    services (\f{simulationservices_sbnd.fcl}, \f{messages_sbnd.fcl}, \f{detsim_drops.fcl},
+    \f{opdetdigitizer_sbnd.fcl}). The include chain carries history (\f{flash} $\to$ \f{hits}); one flat file per
+    reality would be cleaner.
+  \item \textbf{Clash with sbndcode copies.} sbndcode \f{WireCell/cfg} carries older copies of 8 files the chain
+    loads, identical on \f{production/sbnd-gen2} and \f{develop}:
+\end{itemize}
+\begin{center}\small
+\begin{tabular}{@{}lr@{}}
+\toprule
+file (under \f{cfg/}) & lines differing from the toolkit \\
+\midrule
+\f{pgrapher/experiment/sbnd/img.jsonnet} & 442 \\
+\f{pgraph.jsonnet} & 222 \\
+\f{pgrapher/common/funcs.jsonnet} & 203 \\
+\f{wirecell.jsonnet} & 181 \\
+\f{pgrapher/common/tools.jsonnet} & 59 \\
+\f{pgrapher/common/params.jsonnet} & 14 \\
+\f{pgrapher/experiment/sbnd/simparams.jsonnet} & 12 \\
+\f{pgrapher/experiment/sbnd/params.jsonnet} & 9 \\
+\bottomrule
+\end{tabular}
+\end{center}
+In the official environment sbndcode's \f{wire-cell-cfg} comes \emph{before} the toolkit's \f{share/wirecell} on
+\f{WIRECELL_PATH} (also seen in the Nov30 job, entries 9 and 10), so these copies would shadow the toolkit's and the
+chain would not run as validated. Options:
+\begin{enumerate}
+  \item[\textbf{1.}] Update the 8 sbndcode copies to the toolkit versions. They are also used by sbndcode's own NF/SP and
+    simulation jobs, so their outputs must be checked unchanged (or the change accepted).
+  \item[\textbf{2.}] Remove the 8 copies from sbndcode where sbndcode's own jobs do not need an SBND-specific
+    version, and rely on the toolkit's (same check as 1).
+  \item[\textbf{3.}] Give the Wire-Cell PR chain its own top-level jsonnet that imports only by full toolkit-unique paths
+    (or moves the experiment files under a new name), so no path order matters. Most robust; needs toolkit cfg changes.
+\end{enumerate}
+\decide{where the fcl go (sbndcode \f{WireCell/} or larwirecell \f{fcl/}), and option 1, 2 or 3. Deferred.}
+
+\subsection{Workflow: sbnd-wirecell-production 0.1}
+\label{sec:wf}
+Tag \f{0.1} on \f{5d36536} (tip of \f{wclocal-nov30}), with a GitHub release
+(\url{https://github.com/HaiwangYu/sbnd-wirecell-production/releases/tag/0.1}). The tarball holds the code of
+\f{9e435e2}; the jobs were submitted with \f{fermigrid/bin/job.sh} of \f{5d36536} (adds \f{spscale.txt}/\f{bdt.txt} to
+the kept logs only).
+
+%======================================================================
+\section{Step 3: integration plan}
+\label{sec:plan}
+
+\subsection{Version chains today}
+\begin{center}\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+ & Gen2 (\f{production/sbnd-gen2}) & sbndcode \f{develop} \\
+\midrule
+sbndcode & \f{v10_14_02_11_01} & \f{v10_26_00} \\
+sbncode & \f{v10_14_02_11} & \f{v10_26_00} \\
+larsoft & \f{v10_14_02_06} & \f{v10_26_00} \\
+larwirecell & \f{v10_01_26_03} (branch \f{v10_14_02_br}) & \f{v10_04_03} \\
+wirecell & \f{v0_32_2} (\f{e26}) & \f{v0_37_1} (\f{e26}) \\
+\midrule
+needed for Nov30 & toolkit $\geq$ master \f{93fae5ed} & same \\
+\bottomrule
+\end{tabular}
+\end{center}
+LArSoft head is \f{v11_02_00} (larwirecell \f{v11_01_01}, wirecell \f{v0_38_3}, \f{e28}); sbndcode develop has not
+moved to larsoft v11 yet.
+
+\subsection{Order of work (both lines)}
+\begin{enumerate}
+  \item \textbf{Toolkit tag} from master with the curved FV (0.38.4 or 0.39.0), and the Nov30 crash-fix status (\#49) noted.
+  \item \textbf{larwirecell develop PR}: production subset, FrameShift per the decision above, requires the new tag.
+  \item \textbf{sbndcode}: fcl (one per reality), the FrameShift adapter (option A), the cfg clash fix, the MC SP
+    scale as a proper parameter (today a generated jsonnet wrapper in \f{step1.sh}; it should be a TLA/fcl parameter
+    of \f{wcls-img-clus-matching.jsonnet}), and data files (d50 surface, DV2 bundle, BDT weights) in a distributed
+    data product (\f{sbnd_data} or a wire-cell-data UPS/spack product).
+  \item \textbf{Validation}: rerun the Nov30 smoke set (8 MC files, 9 data tars) from the official build; require the
+    step-1 tars and step-2 trees equal to Nov30's, as done between FermiGrid and Aurora (\#52).
+\end{enumerate}
+
+\subsection{develop (Gen3) line}
+Natural path: larwirecell develop $\to$ next larsoft release $\to$ sbncode/sbndcode develop. Two caveats:
+(i) sbndcode develop is on larsoft \f{v10_26_00} (\f{e26}, wirecell 0.37.1), while larwirecell develop already targets
+larsoft v11 (\f{e28}, wirecell 0.38.3): the Wire-Cell chain lands in sbndcode only when sbndcode develop moves to larsoft
+v11 (or LArSoft cuts a v10 patch, unlikely); (ii) the Gen3 software may be spack-built: the python deps (lightgbm,
+scipy) and SCN/torch must exist there.
+
+\subsection{Gen2 (fixed) line}
+The Gen2 stack pins wirecell \f{v0_32_2}. Bringing in 0.38+ means:
+\begin{itemize}
+  \item an \f{e26} UPS build of the new toolkit tag (only \f{e28} exists for 0.38.3);
+  \item a larwirecell patch on \f{v10_14_02_br} (\f{v10_01_26_04}) with the production subset \emph{and} the develop work
+    it lacks (aiml labeler, API updates for 0.33+);
+  \item larsoft \f{v10_14_02_07}, sbncode \f{v10_14_02_12}, sbndcode \f{v10_14_02_12}.
+\end{itemize}
+\textbf{Risk:} the same wirecell also runs the Gen2 simulation and the reco1 NF/SP. Changing it changes those outputs
+unless proven identical, which a fixed production line must avoid. Two ways:
+\begin{enumerate}
+  \item[\textbf{G1.}] Full patch chain as above, after showing sim and NF/SP outputs unchanged (or accepted) with the new
+    toolkit.
+  \item[\textbf{G2.}] A separate Wire-Cell \emph{reco2-stage} setup: the same Gen2 sbndcode, plus an overlay of
+    wirecell + larwirecell versions used only by the Wire-Cell job (what Nov30 effectively did). The sim/reco1 stack is
+    untouched; the cost is a second, non-standard setup in POMS.
+\end{enumerate}
+\decide{G1 or G2 for Gen2.}
+
+\subsection{Open items for the official chain}
+\begin{itemize}
+  \item \textbf{Step 2 outside lar.} Step 2 is a standalone \f{wire-cell} job on the step-1 tar. Officially either a
+    second POMS stage (non-lar executable), or the 1-step chain in one lar job (shown equivalent before,
+    \f{sbnd/docs/5-pr-chain-in-1step.html}).
+  \item \textbf{CAF.} The Wire-Cell trees are appended by \f{merge-caf.py} (python, uproot) after CAFMaker. Officially:
+    a merge stage after CAFMaker, or CAFMaker/sbnanaobj support for the Wire-Cell branches.
+  \item \textbf{Python and SCN.} lightgbm/scipy (DV2) and the uboone \f{scn} product (torch) are not in the SBND stack.
+  \item \textbf{BDT weights and data files} distribution and versioning (item 3 of the order of work).
+  \item \textbf{Memory/time.} A few data step-2 pairs needed $>$4\,GB; MC step 1 about 60--80 CPU-s per event (\#52).
+\end{itemize}
+
+\section*{Decisions pending}
+\begin{enumerate}
+  \item FrameShift: option A, B or C (Sec.~\ref{sec:lwc}); then the larwirecell draft PR scope.
+  \item fcl location and the sbndcode cfg clash: option 1, 2 or 3 (Sec.~\ref{sec:cfg}).
+  \item Gen2: G1 or G2.
+  \item Who asks the toolkit maintainers for the new tag.
+\end{enumerate}
+
+\end{document}
