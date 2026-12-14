@@ -1,0 +1,301 @@
+\documentclass[11pt]{article}
+\usepackage[margin=0.9in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{graphicx}
+\usepackage{multirow}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
+\renewcommand{\UrlBreaks}{\do\_\do-\do/\do.}
+\setlist{itemsep=2pt,topsep=4pt}
+\newcommand{\f}[1]{\nolinkurl{#1}}
+\lstset{basicstyle=\ttfamily\footnotesize,columns=fullflexible,keepspaces=true,frame=single,
+        framesep=3pt,xleftmargin=4pt,xrightmargin=4pt,breaklines=true,showstringspaces=false}
+\sloppy
+
+\title{Review of wire-cell-toolkit PR \#560:\\[2pt]
+\large \texttt{OmnibusSigProc::pad\_data()} for split planes, and an SBND test (ai-helper \#55)}
+\author{porting\_sbndbuild03, for H.~Yu}
+\date{December 14, 2026 \quad (v1)}
+
+\begin{document}
+\maketitle
+
+\noindent\textbf{Summary.}
+\begin{itemize}
+  \item \textbf{The PR is correct and minimal.} Since 0.32.0, \f{load_data()} puts the wires 10 rows down inside a padded
+        array, but \f{pad_data()} still assumed they start at row 0. For split planes (ICARUS induction-1) this left 20 rows
+        of uninitialized memory in the 2D deconvolution, shifted every wire by $+10$, and put 10 wires into the wrong half.
+        The PR makes \f{pad_data()} read the \f{m_nwires} real rows from row \f{m_pad_nwires}. Every effect is gone, and the
+        layout is again the one of 0.31.0 (Sec.~\ref{sec:bug}, \ref{sec:fix}).
+  \item \textbf{SBND: the PR changes nothing. The output is bit-identical.} SBND has no split planes, so \f{pad_data()} returns
+        on its first line. Stock sbndcode v10\_14\_02\_03 detsim (Wire-Cell sim + NF + SP + DNN ROI), 3 BNB events: master and
+        master + PR give bit-identical raw digits, \f{gauss}, \f{wiener}, \f{dnnsp} and SimChannels, in repeated runs and with
+        both graph engines (Sec.~\ref{sec:sbnd}).
+  \item \textbf{Positive control on SBND.} With each SBND plane \emph{declared} as two halves, master reproduces Matteo's
+        ICARUS symptoms: a $+10$ wire shift, blow-ups of whole planes (charge up to $\times 99$), empty planes, and two
+        identical runs that disagree. With the PR the output is reproducible, unshifted, and within 0.5\,\% of the unsplit
+        charge, with differences only near the declared split.
+  \item \textbf{Optional follow-ups (not blocking):} a configuration check that the blocks add up to the plane's wire count, and a
+        latent row offset in the per-channel-response correction for split planes (no current user) (Sec.~\ref{sec:notes}).
+\end{itemize}
+
+
+\section{Background: the wire padding of the 2D deconvolution}\label{sec:bg}
+
+\texttt{OmnibusSigProc} deconvolves each plane in two dimensions, time and wire, with FFTs. The
+data of one plane sit in an Eigen array \f{m_r_data[plane]}, one row per wire.
+
+\paragraph{Generic wire padding.} An FFT along the wires is a \emph{circular} convolution: the induction
+of the last wires would wrap around onto the first ones. Commit \f{0c1d9f72} (``always padding,
+rebaseline, no fftbest'', 2025-09-04, first released in 0.32.0) made a guard band unconditional. With
+\f{fft_flag: 0} (SBND and ICARUS):
+\begin{itemize}
+  \item \f{m_fft_nwires = m_nwires + npaths - 1}, where \f{npaths} is the number of field-response
+        paths of the averaged response (21 for SBND and ICARUS);
+  \item \f{m_pad_nwires = (m_fft_nwires - m_nwires)/2} = 10;
+  \item \f{load_data()} fills a zero array of \f{m_fft_nwires} rows and puts wire $w$ at row
+        $w\,+{}$\,\f{m_pad_nwires}, so there are 10 zero rows at each end.
+\end{itemize}
+Before 0.32.0, \f{m_fft_nwires = m_nwires} and \f{m_pad_nwires = 0}: wire $w$ sat at row $w$.
+
+After the deconvolution, a circular shift of \f{m_wire_shift = (npaths-1)/2} rows puts every wire back
+at its own row, and every later step derives the row offset from the array size
+(\f{roi_row_pad = (rows - m_nwires)/2}, issue \#491), so it reads the right block.
+
+\paragraph{Split planes.} A plane can be made of several physically separate wire blocks, read out
+as one plane. ICARUS induction-1 is split at $z=0$:
+\f{nwires_separate_planes: [[1056, 1056], [5600], [5600]]} in icaruscode's
+\f{wcls-decode-to-sig-twofaced*.jsonnet}. The two halves must not be deconvolved as one continuous
+plane: the response would smear charge across the gap.
+\begin{itemize}
+  \item \f{pad_data()} (called first in \f{decon_2D_init()}) rebuilds the array as
+        \emph{[baseline block][block 1][baseline block][block 2]}\dots, where each baseline block has
+        \f{m_avg_response_nwires} = \f{npaths} = 21 rows filled with the mean of the per-wire medians.
+        21 rows are wider than the response ($\pm10$ wires), so no block sees another, also across the
+        circular wrap-around (the first baseline block separates the last block from the first).
+  \item The response array and the wire filter are sized from the actual row count, so the deconvolution
+        works on any size.
+  \item \f{unpad_data()} (after the wire and time shifts) cuts the baseline blocks out again:
+        it reads \f{nw} rows starting at row 21, then at $21+{}$\f{nw}$\,+\,21$, and so on, and returns an
+        array of exactly \f{m_nwires} rows with wire $w$ at row $w$.
+  \item Planes with one block return at once from both functions; SBND sets no
+        \f{nwires_separate_planes} at all, so both functions return on their first line.
+\end{itemize}
+
+\section{The bug (issue \#559)}\label{sec:bug}
+
+\f{pad_data()} was written for the pre-0.32.0 input: \f{m_nwires} rows, wire $w$ at row $w$. It never
+learned about \f{m_pad_nwires}. On master (\f{93fae5ed}, lines 1421--1472):
+
+\begin{lstlisting}[language=C++]
+auto temp_data = m_r_data[plane];          // m_fft_nwires rows: [10 zeros][wires][10 zeros]
+int base_rows = m_r_data[plane].rows();    // = m_fft_nwires (2132 for ICARUS ind1), not m_nwires
+...  baseline = mean over rows 0..base_rows-1 of the row median   // includes the 20 zero rows
+int total_pad_wires = base_rows + npad_blocks*m_avg_response_nwires; // 2132 + 42 = 2174
+m_r_data[plane].resize(total_pad_wires, base_cols);  // Eigen: new size -> contents NOT initialized
+int source_index = 0;                       // should be m_pad_nwires
+int target_index = m_avg_response_nwires;
+for (i ...) { baseline block; copy nwires rows from temp_data(source_index) ...; }
+// rows written: 2*21 + 2*1056 = 2154 < 2174
+\end{lstlisting}
+
+Three effects, checked with a row-level model of \f{load_data()} $\to$ \f{pad_data()} $\to$
+\f{unpad_data()} (\f{scripts/pad_layout_model.py}, Table~\ref{tab:model}):
+\begin{enumerate}
+  \item \textbf{Uninitialized memory.} The array has 20 rows (2\,\f{m_pad_nwires}) more than the loop
+        writes. Eigen's \f{resize()} to a new size does not initialize, so the last 20 rows hold whatever
+        was in memory. They enter the 2D FFT, which spreads them over the whole plane. This explains the
+        random blow-ups of a full split plane and the run-to-run differences.
+  \item \textbf{Shift and wrong block boundary.} The copy starts at row 0, i.e.\ with the 10 zero rows.
+        After \f{unpad_data()}, output wire $k$ holds real wire $k-10$: a shift of $+10$ wires, the first
+        10 output wires are zero, the last 10 real wires (2102--2111) are lost, and real wires
+        1046--1055 of the first half are deconvolved inside the second half, i.e.\ across the gap
+        the padding was meant to protect.
+  \item \textbf{Baseline.} The baseline of the padding rows is averaged over 2132 rows, 20 of them zero,
+        so it is scaled by $2112/2132$ (about 1\,\% low). Small, as the noise-filtered baseline is close to zero.
+\end{enumerate}
+
+\begin{table}[h]\centering\small
+\caption{Row-level model, per split plane (\f{npaths} = 21, so \f{m_pad_nwires} = 10). ``Uninit.'' =
+rows never written; ``shift'' = output wire minus real wire; ``wrong block'' = real wires deconvolved
+inside the other half. Last two rows: the W plane (1670 wires) declared as 832+832, i.e.\ a wrong configuration.}\label{tab:model}
+\setlength{\tabcolsep}{4pt}\footnotesize
+\begin{tabular}{@{}llrrrrrr@{}}
+\toprule
+plane (blocks) & code & rows & uninit. & shift & wrong & lost & zeros in \\
+ & & after pad & rows & & block & wires & baseline \\
+\midrule
+ICARUS ind1 [1056,1056] & master & 2174 & 20 & $+10$ & 10 & 10 & 20 \\
+                         & PR 560 & 2154 & 0 & 0 & 0 & 0 & 0 \\
+SBND U/V test [992,992]  & master & 2046 & 20 & $+10$ & 10 & 10 & 20 \\
+                         & PR 560 & 2026 & 0 & 0 & 0 & 0 & 0 \\
+SBND W test [835,835]    & master & 1732 & 20 & $+10$ & 10 & 10 & 20 \\
+                         & PR 560 & 1712 & 0 & 0 & 0 & 0 & 0 \\
+\midrule
+W, wrong config [832,832] & master & 1732 & 26 & $+10$ & 10 & 16 & 20 \\
+                         & PR 560 & 1712 & 6 & 0 & 0 & 6 & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{History.} \f{0c1d9f72} is in every tag from 0.32.0 to 0.38.3. The text of \f{pad_data()} and
+\f{unpad_data()} is byte-identical in 0.32.0, 0.37.1, 0.38.3 and master (same md5), so every release since
+0.32.0 has the bug, and Matteo's validation on 0.37.1 carries over to master.
+
+\section{The fix (PR \#560, commit \texttt{843c7cbf})}\label{sec:fix}
+
+One commit on top of master \f{93fae5ed}, \f{sigproc/src/OmnibusSigProc.cxx} only, $+5/-3$:
+\begin{lstlisting}[language=C++]
+-  int base_rows = m_r_data[plane].rows();
++  // Real wires start at row m_pad_nwires (see load_data()).
++  int row0 = m_pad_nwires[plane];
++  int base_rows = m_nwires[plane];
+...
+-      signal.at(j) = m_r_data[plane](i, j);
++      signal.at(j) = m_r_data[plane](row0 + i, j);
+...
+-  int source_index = 0;
++  int source_index = row0;
+\end{lstlisting}
+\begin{itemize}
+  \item \f{base_rows = m_nwires}: the new size is \f{m_nwires}\,$+\,n_\mathrm{blocks}\cdot 21$, exactly what the
+        loop writes when the blocks add up to \f{m_nwires}. No row is left uninitialized.
+  \item The baseline is averaged over the real wires only (rows \f{row0} to \f{row0 + m_nwires - 1}).
+  \item The copy starts at \f{row0}: wire $w$ goes to row $21 + w$ (block 1) or $42 + w$ (block 2), which is
+        what \f{unpad_data()} reads. No shift, the right boundary, no wire lost.
+  \item The 10 zero rows of the generic padding are dropped. That is fine: the first baseline block
+        (21 rows) already guards the circular wrap-around, so the split layout needs no other padding.
+        The result is the layout \f{pad_data()} produced before 0.32.0.
+  \item \f{temp_data} is copied before \f{resize()}, so reading from row \f{row0} stays in bounds.
+  \item Nothing else changes: \f{unpad_data()}, the early returns (single-block planes and no
+        \f{nwires_separate_planes}), and every later step.
+\end{itemize}
+
+\paragraph{Verdict.} The fix is correct and minimal. The model reproduces all of Matteo's numbers (Table~\ref{tab:model};
+his ICARUS shift $+10\to0$, his non-reproducible output caused by the uninitialized rows).
+
+
+\subsection{Review notes}\label{sec:notes}
+None of these blocks the merge. Items 2--4 are pre-existing and also apply to the 0.31.0 code.
+\begin{enumerate}
+  \item \textbf{Description.} The commit message and the PR text are accurate: every number in them is reproduced by the model
+        (rows, shift, lost wires, baseline) and, qualitatively, by the SBND positive control below.
+  \item \textbf{No configuration check} (suggestion). Nothing verifies that \f{sum(nwires_separate_planes[plane]) == m_nwires[plane]},
+        or that the list has one entry per plane (\f{m_nwires_separate_planes[plane]} is indexed without a bound check).
+        If the blocks add up to less than the wire count, the fixed code still leaves rows uninitialized, and the
+        last wires are lost (last row of Table~\ref{tab:model}). If they add up to more, it reads past \f{temp_data}. A check in
+        \f{configure()} or \f{init_overall_response()} that throws a \f{ValueError} would turn this into a clear error.
+  \item \textbf{Per-channel response with split planes} (latent). In \f{decon_2D_init()}, the per-channel electronics correction
+        (\f{per_chan_resp}) addresses row \f{wire + m_pad_nwires}. After \f{pad_data()}, wire $w$ sits at row $21+w$ (first block)
+        or $42+w$ (second), so the correction would land 11 or 32 rows off. Before 0.32.0 the offset was 21 or 42. No current
+        configuration hits this: ICARUS' twofaced SP sets \f{chresp: null}. It would only matter if a split plane ever used
+        per-channel responses.
+  \item \textbf{Baseline width} (minor). The baseline rows are filled over the full \f{m_fft_nticks} width, while the data rows are zero
+        in the time-padding columns. The medians also include those zero columns. This is a small effect.
+  \item \textbf{Edge at the split.} Even with the fix, the wire next to a block edge differs from an unsplit deconvolution (the
+        spike in Fig.~\ref{fig:split}b). That is what splitting means: the response no longer reaches across the gap. It is
+        expected at ICARUS' real split, and it is not a defect of the PR.
+\end{enumerate}
+
+
+\section{SBND test: detsim with and without the PR}\label{sec:sbnd}
+
+\paragraph{Builds.} Same configure as the Nov30 release (e26, SL7 container):
+\begin{itemize}
+  \item A: master \f{93fae5ed}, full install in \f{opt-pr560/master};
+  \item B: PR head \f{843c7cbf} (= A + the commit), the same build tree. Only \f{OmnibusSigProc.cxx} was recompiled, and of
+        the 21 libraries only \f{libWireCellSigProc.so} differs from A (checked with \f{cmp}). \f{opt-pr560/pr560/lib} holds
+        B's SigProc plus links to A's other libraries.
+\end{itemize}
+
+\paragraph{Job.} The issue-46 detsim kit: sbndcode v10\_14\_02\_03 \f{standard_detsim_sbnd.fcl} with the stock SBND Wire-Cell
+configuration (YZ scaling off): simulation, noise filter, signal processing with traditional and DNN ROI. The larwirecell is the
+one of the Nov30 release (built against \f{27475fb8}, whose \f{iface}/\f{util} headers match master). The WCT libraries are
+preloaded by name. \f{/proc/<pid>/maps} shows 12 WCT libraries in each job, all from the intended build. Input: the first 3
+events of a BNB CV-like G4 file (\f{bnb-cv-10/g4.root}; events 2, 4, 5). The jobs also save the simulated raw digits
+(\f{simdigits}).
+\begin{itemize}
+  \item The stock \f{TbbFlow} engine draws the noise of the two anodes in an order that changes from run to run (issue 46,
+        \f{rng-reproducibility.md}). A bit-level comparison therefore uses the serial \f{Pgrapher} engine, which gives
+        reproducible noise and otherwise the same configuration. \f{TbbFlow} is also run, with address-space randomization off
+        (\f{setarch -R}), which fixes its order.
+  \item Ten jobs ran at once on sbndbuild03. Each took 8:46--8:49 wall for 3 events, with a peak RSS of 6.9\,GB, and the time
+        was the same for A and B.
+\end{itemize}
+
+\paragraph{Comparison.} Issue 46's \f{rngcmp.py groups} hashes every channel of each Wire-Cell product (\f{RawDigits:daq},
+\f{SimChannels:simpleSC}, \f{Wires:gauss}, \f{wiener}, \f{dnnsp}; 11{,}276 channels) and groups files with identical bytes.
+
+\begin{table}[h]\centering\small
+\caption{Stock SBND configuration. Every product, every event: one group = bit-identical.}\label{tab:stock}
+\begin{tabularx}{\textwidth}{@{}lllX@{}}
+\toprule
+job & libraries & engine & result (events 2, 4, 5) \\
+\midrule
+A1, A2 & master & Pgrapher & all four in \textbf{one group} for raw digits, SimChannels, \f{gauss}, \f{wiener}, \f{dnnsp} \\
+B1, B2 & master + PR 560 & Pgrapher & (same group as A1, A2) \\
+tA & master & TbbFlow, \f{setarch -R} & tA and tB in \textbf{one group} for every product \\
+tB & master + PR 560 & TbbFlow, \f{setarch -R} & (same group as tA) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+\noindent The two \f{TbbFlow} jobs form a group different from the \f{Pgrapher} one, in the raw digits already. This is the
+other noise realization of issue 46, not a SigProc effect: the SimChannels are the same in all six jobs.
+
+\paragraph{Positive control: SBND planes declared as split.} To show that the test would see the PR where it matters, the same
+detsim was run with \f{nwires_separate_planes: [[992,992],[992,992],[835,835]]} added to the SP configuration (switch
+\f{split_planes: "half"} in the kit, marked \f{PR560-TEST}). This is not physical for SBND. It only makes \f{pad_data()} and
+\f{unpad_data()} run on every plane. Jobs sA1, sA2 (master) and sB1, sB2 (PR), compared with the stock A1:
+\begin{itemize}
+  \item \textbf{Reproducibility.} Raw digits and SimChannels are identical in all five jobs. The SP products give four groups:
+        A1 alone, sA1 alone, sA2 alone, and sB1 = sB2. Master is not reproducible with split planes (the uninitialized rows); the
+        PR is.
+  \item \textbf{Charge and shift} (\f{scripts/splitcmp.py}, \f{gauss} summed per wire, per TPC and plane;
+        \f{results/splitcmp-gauss.txt}):
+  \begin{itemize}
+    \item master: the best-matching shift is $+10$ wires in every plane that did not blow up. In 3 events it shows
+          plane charges of $\times1.8$, $\times4.3$, $\times7.4$, $\times12.7$, $\times22.5$ and $\times99$, and planes left
+          with no charge at all. The two runs fail differently: in event 5, run 1 loses East U, East V and West U, while
+          run 2 loses West Y and blows up East V and West V;
+    \item PR: shift 0 in all 18 plane-events. The charge ratio to stock is 0.9993--1.0052 on induction and 1.0000 on
+          collection. Per-wire correlation is $\geq 0.98$ (induction) and 1.0000 (collection).
+  \end{itemize}
+  \item \textbf{Where the PR differs from unsplit} (\f{scripts/splitwhere.py}): 126 wire-planes over 3 events have $|\Delta Q|>1\,\%$
+        of the plane maximum, none on collection. 69 of them are within $\pm12$ wires of the declared split, where the
+        response is cut on purpose. The rest are scattered induction wires, a few per plane: a different FFT size changes
+        the induction ROI decisions near threshold.
+\end{itemize}
+
+\begin{figure}[h]\centering
+\includegraphics[width=\textwidth]{../figs/split-test.pdf}
+\caption{Split-plane positive control, \f{gauss} charge per wire. (a) Master moves every track by $+10$ wires; the PR overlays
+the unsplit result. (b) At the declared split the PR differs from unsplit only next to the edge. (c) Master blows up at both ends
+of the plane, where the uninitialized rows wrap around, and differently in two identical runs; stock and PR overlay.}\label{fig:split}
+\end{figure}
+
+\paragraph{Answer to ``are the results identical?''} Yes. For SBND as configured today, master and master + PR \#560 give
+bit-identical detsim output for all Wire-Cell products, with either engine. This is guaranteed by construction (SBND never enters
+the changed lines) and confirmed by running. The PR matters only for split planes, and there it removes the shift, the blow-ups and
+the non-reproducibility.
+
+
+\section{Files}
+\begin{itemize}
+  \item Issue folder: \f{issues/55-wct-pr560-pad-data-review/porting_sbndbuild03/} of the ai-helper repo
+        (\f{doc/}, \f{scripts/}, \f{logs/}).
+  \item \f{scripts/pad_layout_model.py}: the row-level model (output \f{logs/pad_layout_model.txt}).
+  \item \f{scripts/build-ab.sh}: the two builds; \f{scripts/run-detsim-ab.sh}, \f{scripts/run-all.sh}:
+        the detsim jobs; \f{scripts/kit/}: the job configuration (copy of the issue-46 study kit, plus the
+        \f{split_planes} switch, marked \f{PR560-TEST}).
+  \item \f{scripts/splitcmp.py}: the charge comparison of the split-plane test; the product-by-product
+        bit comparison is issue 46's \f{rngcmp.py groups}.
+  \item Work area (not in git): \f{/exp/sbnd/data/users/yuhw/pr560-sbnd/runs/}; builds
+        \f{/exp/sbnd/data/users/yuhw/opt-pr560/master} and \f{.../opt-pr560/pr560}; source worktree \f{/exp/sbnd/data/users/yuhw/wct-pr560}.
+\end{itemize}
+
+\end{document}

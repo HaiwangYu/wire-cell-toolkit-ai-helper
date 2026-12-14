@@ -1,0 +1,32 @@
+TClass::Init:0: RuntimeWarning: no dictionary for class sim::IDE is available
+events: [(1, 0, 4), (1, 0, 4), (1, 0, 4), (1, 0, 4), (1, 0, 4)]
+
+RawDigits:daq: 11276 channels; 1 distinct product(s): 4f06ca4ce0fe=[1, 2, 3, 4, 5]
+   file 2 vs 1: 0 channels differ  [-]
+   file 3 vs 1: 0 channels differ  [-]
+   file 4 vs 1: 0 channels differ  [-]
+   file 5 vs 1: 0 channels differ  [-]
+
+SimChannels:simpleSC: 11276 channels; 1 distinct product(s): 17a722986cdf=[1, 2, 3, 4, 5]
+   file 2 vs 1: 0 channels differ  [-]
+   file 3 vs 1: 0 channels differ  [-]
+   file 4 vs 1: 0 channels differ  [-]
+   file 5 vs 1: 0 channels differ  [-]
+
+Wires:dnnsp: 11276 channels; 4 distinct product(s): f8b19d52808b=[1]  60936361a3b1=[2]  32819d672e4d=[3]  87c3c0b0fc87=[4, 5]
+   file 2 vs 1: 9442 channels differ  [EU:1445 EV:1579 EY:1608 WU:1890 WV:1299 WY:1621]
+   file 3 vs 1: 9425 channels differ  [EU:1445 EV:1569 EY:1613 WU:1889 WV:1292 WY:1617]
+   file 4 vs 1: 6729 channels differ  [EU:1427 EV:1531 EY:384 WU:1869 WV:1235 WY:283]
+   file 5 vs 1: 6729 channels differ  [EU:1427 EV:1531 EY:384 WU:1869 WV:1235 WY:283]
+
+Wires:gauss: 11276 channels; 4 distinct product(s): 5824654dae3d=[1]  2e94499237f3=[2]  c7644c08f8c3=[3]  dd2b5bcfc1da=[4, 5]
+   file 2 vs 1: 9841 channels differ  [EU:1425 EV:1759 EY:1608 WU:1882 WV:1546 WY:1621]
+   file 3 vs 1: 9476 channels differ  [EU:1425 EV:1570 EY:1613 WU:1882 WV:1369 WY:1617]
+   file 4 vs 1: 3753 channels differ  [EU:663 EV:887 EY:384 WU:800 WV:736 WY:283]
+   file 5 vs 1: 3753 channels differ  [EU:663 EV:887 EY:384 WU:800 WV:736 WY:283]
+
+Wires:wiener: 11276 channels; 4 distinct product(s): 9e1760ad84f9=[1]  38f0a9b8c905=[2]  924268d4bdda=[3]  e103e3df9a27=[4, 5]
+   file 2 vs 1: 9842 channels differ  [EU:1425 EV:1760 EY:1608 WU:1882 WV:1546 WY:1621]
+   file 3 vs 1: 9476 channels differ  [EU:1425 EV:1570 EY:1613 WU:1882 WV:1369 WY:1617]
+   file 4 vs 1: 4004 channels differ  [EU:685 EV:980 EY:373 WU:850 WV:798 WY:318]
+   file 5 vs 1: 4004 channels differ  [EU:685 EV:980 EY:373 WU:850 WV:798 WY:318]

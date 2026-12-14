@@ -1,0 +1,32 @@
+TClass::Init:0: RuntimeWarning: no dictionary for class sim::IDE is available
+events: [(1, 0, 5), (1, 0, 5), (1, 0, 5), (1, 0, 5), (1, 0, 5)]
+
+RawDigits:daq: 11276 channels; 1 distinct product(s): c1f5c1981acc=[1, 2, 3, 4, 5]
+   file 2 vs 1: 0 channels differ  [-]
+   file 3 vs 1: 0 channels differ  [-]
+   file 4 vs 1: 0 channels differ  [-]
+   file 5 vs 1: 0 channels differ  [-]
+
+SimChannels:simpleSC: 11276 channels; 1 distinct product(s): df25396455dc=[1, 2, 3, 4, 5]
+   file 2 vs 1: 0 channels differ  [-]
+   file 3 vs 1: 0 channels differ  [-]
+   file 4 vs 1: 0 channels differ  [-]
+   file 5 vs 1: 0 channels differ  [-]
+
+Wires:dnnsp: 11276 channels; 4 distinct product(s): 071353eabbbc=[1]  4e56cec0f15b=[2]  e0be968826d5=[3]  e7087a80b094=[4, 5]
+   file 2 vs 1: 9152 channels differ  [EU:1339 EV:1440 EY:1579 WU:1645 WV:1526 WY:1623]
+   file 3 vs 1: 9116 channels differ  [EU:1349 EV:1479 EY:1579 WU:1661 WV:1541 WY:1507]
+   file 4 vs 1: 6509 channels differ  [EU:1339 EV:1439 EY:246 WU:1646 WV:1506 WY:333]
+   file 5 vs 1: 6509 channels differ  [EU:1339 EV:1439 EY:246 WU:1646 WV:1506 WY:333]
+
+Wires:gauss: 11276 channels; 4 distinct product(s): f4119b5f374a=[1]  4556f81798b3=[2]  b3953b6af3e0=[3]  78d44a68f9a1=[4, 5]
+   file 2 vs 1: 9192 channels differ  [EU:1336 EV:1481 EY:1579 WU:1633 WV:1540 WY:1623]
+   file 3 vs 1: 9183 channels differ  [EU:1347 EV:1537 EY:1579 WU:1650 WV:1563 WY:1507]
+   file 4 vs 1: 3528 channels differ  [EU:585 EV:698 EY:246 WU:807 WV:859 WY:333]
+   file 5 vs 1: 3528 channels differ  [EU:585 EV:698 EY:246 WU:807 WV:859 WY:333]
+
+Wires:wiener: 11276 channels; 4 distinct product(s): 2188210f3722=[1]  1f35bac3dd2a=[2]  3f382af4f8ea=[3]  b5292c4c7bbe=[4, 5]
+   file 2 vs 1: 9193 channels differ  [EU:1336 EV:1481 EY:1580 WU:1633 WV:1540 WY:1623]
+   file 3 vs 1: 9186 channels differ  [EU:1347 EV:1537 EY:1580 WU:1650 WV:1564 WY:1508]
+   file 4 vs 1: 3938 channels differ  [EU:662 EV:783 EY:307 WU:882 WV:912 WY:392]
+   file 5 vs 1: 3938 channels differ  [EU:662 EV:783 EY:307 WU:882 WV:912 WY:392]

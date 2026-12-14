@@ -1,0 +1,37 @@
+TClass::Init:0: RuntimeWarning: no dictionary for class sim::IDE is available
+events: [(1, 0, 2), (1, 0, 2), (1, 0, 2), (1, 0, 2), (1, 0, 2), (1, 0, 2)]
+
+RawDigits:daq: 11276 channels; 2 distinct product(s): c219eed0c3b5=[1, 2, 3, 4]  f6561be2ba5b=[5, 6]
+   file 2 vs 1: 0 channels differ  [-]
+   file 3 vs 1: 0 channels differ  [-]
+   file 4 vs 1: 0 channels differ  [-]
+   file 5 vs 1: 11276 channels differ  [EU:1984 EV:1984 EY:1670 WU:1984 WV:1984 WY:1670]
+   file 6 vs 1: 11276 channels differ  [EU:1984 EV:1984 EY:1670 WU:1984 WV:1984 WY:1670]
+
+SimChannels:simpleSC: 11276 channels; 1 distinct product(s): a7d7527892ea=[1, 2, 3, 4, 5, 6]
+   file 2 vs 1: 0 channels differ  [-]
+   file 3 vs 1: 0 channels differ  [-]
+   file 4 vs 1: 0 channels differ  [-]
+   file 5 vs 1: 0 channels differ  [-]
+   file 6 vs 1: 0 channels differ  [-]
+
+Wires:dnnsp: 11276 channels; 2 distinct product(s): b28b9119113a=[1, 2, 3, 4]  93ed85ee09cf=[5, 6]
+   file 2 vs 1: 0 channels differ  [-]
+   file 3 vs 1: 0 channels differ  [-]
+   file 4 vs 1: 0 channels differ  [-]
+   file 5 vs 1: 8202 channels differ  [EU:1659 EV:1444 EY:1621 WU:934 WV:918 WY:1626]
+   file 6 vs 1: 8202 channels differ  [EU:1659 EV:1444 EY:1621 WU:934 WV:918 WY:1626]
+
+Wires:gauss: 11276 channels; 2 distinct product(s): 90f924867216=[1, 2, 3, 4]  30c39995ad7d=[5, 6]
+   file 2 vs 1: 0 channels differ  [-]
+   file 3 vs 1: 0 channels differ  [-]
+   file 4 vs 1: 0 channels differ  [-]
+   file 5 vs 1: 8502 channels differ  [EU:1650 EV:1459 EY:1621 WU:882 WV:1264 WY:1626]
+   file 6 vs 1: 8502 channels differ  [EU:1650 EV:1459 EY:1621 WU:882 WV:1264 WY:1626]
+
+Wires:wiener: 11276 channels; 2 distinct product(s): c493ed06da61=[1, 2, 3, 4]  684c80a1b2e8=[5, 6]
+   file 2 vs 1: 0 channels differ  [-]
+   file 3 vs 1: 0 channels differ  [-]
+   file 4 vs 1: 0 channels differ  [-]
+   file 5 vs 1: 8505 channels differ  [EU:1650 EV:1459 EY:1621 WU:882 WV:1264 WY:1629]
+   file 6 vs 1: 8505 channels differ  [EU:1650 EV:1459 EY:1621 WU:882 WV:1264 WY:1629]

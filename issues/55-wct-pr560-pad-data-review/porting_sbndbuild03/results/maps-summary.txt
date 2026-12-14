@@ -1,0 +1,10 @@
+A1      12 opt-pr560/master 
+A2      12 opt-pr560/master 
+B1      11 opt-pr560/master       1 opt-pr560/pr560 
+B2      11 opt-pr560/master       1 opt-pr560/pr560 
+sA1      12 opt-pr560/master 
+sA2      12 opt-pr560/master 
+sB1      11 opt-pr560/master       1 opt-pr560/pr560 
+sB2      11 opt-pr560/master       1 opt-pr560/pr560 
+tA      12 opt-pr560/master 
+tB      11 opt-pr560/master       1 opt-pr560/pr560 
