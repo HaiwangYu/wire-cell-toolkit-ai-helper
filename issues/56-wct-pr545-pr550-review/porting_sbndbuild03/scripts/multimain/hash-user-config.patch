@@ -1,0 +1,13 @@
+--- Main.orig.cxx	2026-12-16 00:02:00.799518698 -0600
++++ Main.cxx	2026-12-16 00:02:00.812519078 -0600
+@@ -445,7 +445,9 @@
+         }
+ 
+         const std::string key = type + ":" + name;
+-        const size_t hash = config_hash(cfg);
++        // Hash what the user gave, not the merge with default_configuration(): the latter reports the
++        // instance's current members and so may change once the component has been configured.
++        const size_t hash = config_hash(c["data"]);
+         auto it = g_configured.find(key);
+         if (it != g_configured.end() and it->second.owner and it->second.owner != this) {
+             if (it->second.hash == hash) {

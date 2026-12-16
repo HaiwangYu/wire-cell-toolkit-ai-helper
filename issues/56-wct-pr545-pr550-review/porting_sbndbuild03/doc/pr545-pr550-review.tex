@@ -1,0 +1,217 @@
+\documentclass[11pt]{article}
+\usepackage[margin=0.9in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage[skip=6pt]{caption}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
+\renewcommand{\UrlBreaks}{\do\_\do-\do/\do.\do:}
+\setlist{itemsep=2pt,topsep=4pt}
+\newcommand{\f}[1]{\nolinkurl{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\lstset{basicstyle=\ttfamily\footnotesize,columns=fullflexible,keepspaces=true,frame=single,
+        framesep=3pt,xleftmargin=4pt,xrightmargin=4pt,breaklines=true,showstringspaces=false}
+\sloppy
+\title{Review of wire-cell-toolkit PRs \#545 and \#550:\\[2pt]
+\large edep-sim, Phlex 0.4 updates, and an SBND full-chain test (ai-helper \#56)}
+\author{porting\_sbndbuild03, for H.~Yu}
+\date{December 16, 2026 \quad (v1)}
+\begin{document}
+\maketitle
+
+\noindent\textbf{Summary.}
+\begin{itemize}
+  \item \textbf{SBND does not change.} With \#545, with \#550, and with both merged on master \f{6b921585}, every output of
+        the SBND chain is bit-identical to master: simulation, noise filter, signal processing (MC and data), imaging, clustering,
+        Q/L matching and pattern recognition (Sec.~\ref{sec:sbnd}).
+  \item \textbf{\#545 only adds code}: data classes for primary particles and simulation truth, a particle gun, and an optional
+        \f{edep} package that runs Geant4 through edep-sim. Without edep-sim $\ge 4.5.0$ the package is not built.
+        No objection to merging (Sec.~\ref{sec:545}). The Geant4 part itself was not run here.
+  \item \textbf{\#550 should not be merged as it is: it stops ICARUS stage0.} It adds two components and changes shared code for the Phlex
+        framework. One change makes a second Wire-Cell module in the same job throw an exception if it configures a shared component
+        ``differently''. ICARUS stage0 has four such modules; with their real configuration, master initializes all four and \#550
+        throws at the second. There are two causes, and one of them is a bug in the check itself (Sec.~\ref{sec:icarus}).
+  \item The other \#550 changes are fixes or new options. Some change the output of other workflows on purpose
+        (Table~\ref{tab:550}). larwirecell should be rebuilt together with \#550.
+\end{itemize}
+
+\section{PR \#545: edep-sim}\label{sec:545}
+Head \f{fca43645}, 7 commits, $+2058/-4$ lines in 46 files.
+
+\begin{center}\footnotesize
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{5.2cm}Y@{}}
+\toprule
+New item & What it does \\
+\midrule
+\f{IPrimaryParticle}, \f{IPrimaryVertex}(\f{Set}) & Data classes for the particles given to a tracking simulation. \\
+\f{ISimTruth}, \f{ITrajectory}(\f{Set}), \f{IPhotonHit}(\f{Set}) & The truth of one simulated event: primaries, particle tree, ionization segments, photon hits. \\
+\f{Gen::ParticleGun} & Source of single-particle events. Energy and position fixed or uniform in a range; direction fixed or uniform in a cone. \\
+\f{Edep::ParticleTracking} & Runs edep-sim (Geant4) on the primaries and returns \f{ISimTruth}. By default only the ionization segments are filled. \\
+\f{Edep::Ionization} & Takes the segments out of \f{ISimTruth}, for the existing \f{Gen::TrackSegmentSampler} (segments to depos). \\
+\f{ParticleInfo::name_to_pdg()} & Particle name to PDG code. \\
+\f{spngdir} test workflow & New option to use an edep-sim muon instead of an ideal line. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\noindent So WCT can go from a particle gun to depos, and then to the usual drift and signal simulation, without LArSoft.
+
+\paragraph{Effect on existing workflows: none found.}
+\begin{itemize}
+  \item No existing component, default or configuration file used by SBND changes. The few edits to existing source files add
+        new lines only (destructors, one new static function).
+  \item \textbf{Build:} edep-sim is searched for automatically (waf and cmake), unlike ROOT, libtorch or CUDA, which must be asked for.
+        In the SBND environment none is found, and the list of built packages is the same as on master. Where edep-sim $\ge 4.5.0$
+        \emph{is} installed, the \f{edep} package is built and needs Geant4 and ROOT; \f{--with-edepsim=no} switches it off.
+  \item edep-sim 4.5.0 was released on 2026-11-30, so the condition set in the PR discussion is met.
+\end{itemize}
+
+\paragraph{Notes (not blocking).}
+\begin{itemize}
+  \item Only one Geant4 run manager can exist per process. The code documents this but does not check it. Such a job can also not be
+        combined with a LArSoft Geant4 stage in the same process.
+  \item The \f{pdg} of a segment is that of the particle in edep-sim's \f{GetPrimaryId()}. It is worth confirming that this is the
+        intended label for secondaries, for example delta rays.
+\end{itemize}
+
+\section{PR \#550: updates for Phlex 0.4}\label{sec:550}
+Head \f{0664294f}, $+1155/-33$ lines in 19 files. Phlex runs several Wire-Cell graphs in one multi-threaded process, and events
+can arrive out of order. Most changes follow from that.
+
+\paragraph{New components.}
+\begin{itemize}
+  \item \f{Gen::MorseDepos}: makes a fixed pattern of short tracks along the wires of each plane, at different distances from
+        the wire centre, to measure the point spread of simulation plus signal processing (port of the Python \f{morse} tool).
+  \item \f{Gen::SignalVeto}: marks the parts of a waveform that look like signal, so noise can be measured in data that also
+        contains signal. Waveforms are not changed.
+\end{itemize}
+
+\begin{table}[ht]\footnotesize
+\caption{Changes to existing code in \#550. ``SBND'': whether the SBND jobs use the changed behaviour.}\label{tab:550}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{2.3cm}YY>{\raggedright\arraybackslash}p{2.9cm}@{}}
+\toprule
+Where & Change & Possible effect & SBND \\
+\midrule
+\f{Main} & \f{initialize()} is split into \f{init_preconfig()} and \f{init_configure()}. A component shared by several live \f{Main}
+ objects is configured once; a different configuration throws. & \textbf{Stops jobs with several Wire-Cell modules}, Sec.~\ref{sec:icarus}. & no: one module per job \\
+\addlinespace
+Factories, \f{PluginManager} & Protected by mutexes for use from several threads. & The class layout changes, so code compiled with the old headers
+ (larwirecell) should be rebuilt. & rebuild \\
+\addlinespace
+\f{FrameFanin} & (a) Several inputs with the same output trace tag are merged; before, only the last one kept the tag.
+ (b) Trace rules are counted separately from frame rules.
+ (c) Time and tick come from the first input that has traces. & (a), (b) Traces that were silently lost are now tagged: output changes for such configurations.
+ & no: every input has its own tag, frame and trace rules come in pairs \\
+\addlinespace
+Pgraph hydra & A hydra node runs when \emph{any} input has data; before, all inputs were needed. This matches the node's documented contract and
+ \f{TbbFlow}. & Two toolkit nodes have several inputs. \f{FrameSync} no longer loses its end-of-stream. \f{DepoMerger} still waits for both inputs, so its output is the same, but it may print called empty input'' more often. & no hydra used \\
+\addlinespace
+\f{DepoSetDrifter} \f{DepoSetFilter} & The output keeps the input's ident instead of a call counter. & \f{DepoFileSink} names its
+ arrays by ident, so these names can change. & used, but the numbers are the same \\
+\addlinespace
+\f{DepoTransform} & New option \f{frame_ident}; default \f{"count"} = as before. & None by default. & default \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Several Wire-Cell modules in one job: ICARUS stage0 fails}\label{sec:icarus}
+Components are shared in a process by type and name. ICARUS runs one Wire-Cell module per TPC in the same art job:
+\f{decon2droiEE}, \f{EW}, \f{WE}, \f{WW} in \f{stage0_run2_wc_icarus.fcl} (icaruscode v10\_31\_00\_02). All four stay alive for the whole job.
+
+\paragraph{Test.} A small program creates four \f{WireCell::Main} objects one after the other, as larwirecell's \f{WCLS} tool does, with
+ICARUS's own jsonnet and fcl parameters. It only initializes them; no ICARUS event was processed.
+
+\begin{center}\footnotesize
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{4.8cm}p{2.7cm}Y@{}}
+\toprule
+Configuration & master & \#550 \\
+\midrule
+ICARUS stage0, 4 modules, as released & all 4 initialized & exception at module 2: \f{OmnibusSigProc:anode0sigproc0} \\
+same, each \f{Pgrapher} with its own name & all 4 initialized & exception at module 2: \f{OmnibusSigProc:anode0sigproc0} \\
+as released, \#550 + one-line fix below & --- & exception at module 2: \f{Pgrapher:} \\
+own \f{Pgrapher} names, \#550 + one-line fix & --- & all 4 initialized \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\paragraph{Cause 1: a false conflict (bug in the check).} The four modules configure \f{OmnibusSigProc} identically. \#550 compares a hash of
+\f{default_configuration()} merged with the user's configuration. But \f{default_configuration()} returns the \emph{current} values of the
+object, and the second module asks an object that is already configured. In \f{OmnibusSigProc} the value \f{inter_gain} is 1.2 before and
+1.0 after, because \f{configure()} reads it under another key, \f{postgain}. So the hash changes although the configuration did not.
+Hashing only what the user gave removes the false conflict:
+\begin{lstlisting}[language=C++]
+-        const size_t hash = config_hash(cfg);
++        const size_t hash = config_hash(c["data"]);
+\end{lstlisting}
+
+\paragraph{Cause 2: a real difference that worked until now.} All four modules use an unnamed \f{Pgrapher}, each with its own graph edges. It is the only one
+of the 40 components shared by the four modules whose configuration differs. Before \#550 the one \f{Pgrapher} simply collected all graphs.
+ICARUS can give each \f{Pgrapher} a name (jsonnet, and \f{apps} in the fcl), but released ICARUS configurations would still stop with a new toolkit.
+
+\paragraph{Recommendation.}
+\begin{enumerate}
+  \item Fix the hash as above.
+  \item Make the strict check optional, switched on by the Phlex host, or only warn and configure again as before when it is off.
+        Then existing jobs keep working.
+  \item Add a unit test with two \f{Main} objects. The \f{Main} changes have none, and the \f{apps} package has no test program.
+  \item Let an ICARUS expert run stage0 with the updated PR.
+\end{enumerate}
+SBND has one Wire-Cell module per job in sbndcode v10\_26\_00 and in our production. A future SBND job that combines signal processing and
+imaging as two modules would meet the same check.
+
+\section{SBND full-chain test}\label{sec:sbnd}
+\paragraph{Builds.} Four builds with the same options: master \f{6b921585} (includes \#560), master + \#545, master + \#550, master + both.
+larwirecell (the production source \f{ad5d942}) was built against master, and again against \#550.
+Both PRs merge on master without conflicts.
+
+\paragraph{Jobs.}
+\begin{itemize}
+  \item \textbf{Simulation and signal processing, MC:} stock sbndcode v10\_14\_02\_03 detsim (signal and noise simulation, noise filter, signal processing,
+        DNN ROI), 3 BNB events; with the serial \f{Pgrapher} engine, and with the stock \f{TbbFlow} engine with address
+        randomization off, so that runs can be compared.
+  \item \textbf{Noise filter and signal processing, data:} stock data configuration on decoded raw data, run 18259, 3 events.
+  \item \textbf{Imaging, clustering, Q/L matching (step 1) and pattern recognition (step 2, both DL-vertex passes), CAF merge:} the Nov30
+        production workflow on 2 MC files (BNB CV, $\nu_e$ CC; 27 events) and 3 data files (beam-off, Run 1 and Run 3 beam-on; 16 events).
+\end{itemize}
+
+\begin{table}[ht]\centering\footnotesize
+\caption{Comparison with master. Every element is compared bit by bit. The columns give the number of differences.}\label{tab:sbnd}
+\begin{tabularx}{\textwidth}{@{}Yrrrrr@{}}
+\toprule
+Product & compared & master again & +\#545 & +\#550 & +both \\
+\midrule
+MC raw digits, SimChannels, gauss, wiener, dnnsp (\f{Pgrapher}) & 5 products $\times$ 3 events & 0 & 0 & 0 & 0 \\
+same, \f{TbbFlow} & 5 products $\times$ 3 events & --- & 0 & 0 & 0 \\
+Data gauss, wiener, dnnsp & 3 products $\times$ 3 events & --- & 0 & 0 & 0 \\
+Step 1 tensors & 17\,939 files in tar & 0 & 0 & 0 & 0 \\
+Step 2 trees (\f{tracking-pr.root}) & 225\,904 branches in 86 files & 0 & 0 & 0 & 0 \\
+Merged CAF, Wire-Cell trees & 24\,085 branches & 0 & 0 & 0 & 0 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\noindent The only field that differs is the stored toolkit version, \f{wct_version}. It is left out of the table, and it confirms that each job used its own build.
+The comparison program was checked on two production variants with different settings, where it reports thousands of differences.
+
+\paragraph{Unit tests.} All 17 packages give the same result as master, plus the new tests of the PRs, which all pass: 2 from \#545 and 10 from \#550.
+Three packages fail in the same way on all four builds: \f{mcs} (test data not found), \f{test} (expects a release version number) and \f{match} (a crash in
+\f{doctest_photonlibrarymodel}). One \f{root} test failed once on master when the four builds were tested at the same time, and passed when run alone.
+
+\paragraph{larwirecell.} One data job with \#550 and a larwirecell that was \emph{not} rebuilt also gave identical output. The class layout is nevertheless
+different, so this should not be relied on.
+
+\section{Limits}
+\begin{itemize}
+  \item \#545: the edep-sim code was read, not compiled or run, because edep-sim is not in the SBND environment.
+  \item ICARUS: initialization only, with the SBND builds of the toolkit and larwirecell.
+  \item Other experiments' configurations were not checked for the \f{FrameFanin} and ident changes.
+\end{itemize}
+
+\section{Files}
+In ai-helper, \f{issues/56-wct-pr545-pr550-review/porting_sbndbuild03/}: \f{scripts/} (builds, jobs, comparisons; \f{multimain/} for the ICARUS test and the
+fix) and \f{results/}. Builds and outputs, not in git: \f{/exp/sbnd/data/users/yuhw/pr545-550/}.
+\end{document}

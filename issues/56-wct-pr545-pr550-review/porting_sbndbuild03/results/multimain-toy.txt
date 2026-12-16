@@ -1,0 +1,44 @@
+--- master: 2 Mains, unnamed Pgrapher, different edges
+Main 1: initialized
+Main 2: initialized
+event 0: Main 1 ran
+event 0: Main 2 ran
+RESULT: OK
+--- master: 2 Mains, each Pgrapher with its own name
+Main 1: initialized
+Main 2: initialized
+event 0: Main 1 ran
+event 0: Main 2 ran
+RESULT: OK
+--- pr545: 2 Mains, unnamed Pgrapher, different edges
+Main 1: initialized
+Main 2: initialized
+event 0: Main 1 ran
+event 0: Main 2 ran
+RESULT: OK
+--- pr545: 2 Mains, each Pgrapher with its own name
+Main 1: initialized
+Main 2: initialized
+event 0: Main 1 ran
+event 0: Main 2 ran
+RESULT: OK
+--- pr550: 2 Mains, unnamed Pgrapher, different edges
+Main 1: initialized
+Main 2: EXCEPTION ../apps/src/Main.cxx(456): Throw in function init_configure
+RESULT: FAILED
+--- pr550: 2 Mains, each Pgrapher with its own name
+Main 1: initialized
+Main 2: initialized
+event 0: Main 1 ran
+event 0: Main 2 ran
+RESULT: OK
+--- both: 2 Mains, unnamed Pgrapher, different edges
+Main 1: initialized
+Main 2: EXCEPTION ../apps/src/Main.cxx(456): Throw in function init_configure
+RESULT: FAILED
+--- both: 2 Mains, each Pgrapher with its own name
+Main 1: initialized
+Main 2: initialized
+event 0: Main 1 ran
+event 0: Main 2 ran
+RESULT: OK

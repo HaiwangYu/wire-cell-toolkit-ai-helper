@@ -1,0 +1,5 @@
+CHANGED OmnibusSigProc:anode0sigproc0  keys: inter_gain (1.2 -> 1.0)
+CHANGED OmnibusSigProc:anode1sigproc1  keys: inter_gain (1.2 -> 1.0)
+CHANGED OmnibusSigProc:anode2sigproc2  keys: inter_gain (1.2 -> 1.0)
+CHANGED OmnibusSigProc:anode3sigproc3  keys: inter_gain (1.2 -> 1.0)
+SUMMARY 42 configurables, 4 whose merged configuration changes after configure()

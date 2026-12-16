@@ -1,0 +1,7 @@
+data_filtered_decoded_reco1-cfd651bd-5ccb-0b2f-4167-77b1041d | status: ['OK', 'OK'] | step1: 2045 members, 0 differ | pr: 5 files, 2505 branches, 0 differ | pr-dv2snap: 5 files, 2375 branches, 0 differ | caf: 4817 branches, 0 differ
+data_filtered_decoded_reco1-db83aed4-e643-8fb5-505e-6fc845bf | status: ['OK', 'OK'] | step1: 2462 members, 0 differ | pr: 6 files, 12789 branches, 0 differ | pr-dv2snap: 6 files, 12633 branches, 0 differ | caf: 4817 branches, 0 differ
+data_filtered_decoded_reco1-f8ba8e33-2e7c-57aa-7cbe-166e7702 | status: ['OK', 'OK'] | step1: 2049 members, 0 differ | pr: 5 files, 15549 branches, 0 differ | pr-dv2snap: 5 files, 15419 branches, 0 differ | caf: 4817 branches, 0 differ
+reco1-detsim-g4-filter-gen-3750-c4a9-5a2b-9476_nuecc | status: ['OK', 'OK'] | step1: 5058 members, 0 differ | pr: 12 files, 48336 branches, 0 differ | pr-dv2snap: 12 files, 48024 branches, 0 differ | caf: 4817 branches, 0 differ
+reco1-detsim-g4-gen-Gen2_2026-8cf2-9271-1cd3-49e4 | status: ['OK', 'OK'] | step1: 6325 members, 0 differ | pr: 15 files, 34332 branches, 0 differ | pr-dv2snap: 15 files, 33942 branches, 0 differ | caf: 4817 branches, 0 differ
+TOTAL {'tar_members': 17939, 'tar_diff': 0, 'pr_files': 86, 'pr_branches': 225904, 'pr_diff': 0, 'caf_branches': 24085, 'caf_diff': 0, 'missing': 0, 'unread': 0}; wct_version strings that differ (expected between builds): 182
+RESULT IDENTICAL master vs both

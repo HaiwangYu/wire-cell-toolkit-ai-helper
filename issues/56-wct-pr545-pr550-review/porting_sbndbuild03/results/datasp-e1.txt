@@ -1,0 +1,17 @@
+process=WCLS
+events: [(18259, 1, 107386), (18259, 1, 107386), (18259, 1, 107386), (18259, 1, 107386)]
+
+Wires:dnnsp: 11276 channels; 1 distinct product(s): d789586dbd00=[1, 2, 3, 4]
+   file 2 vs 1: 0 channels differ  [-]
+   file 3 vs 1: 0 channels differ  [-]
+   file 4 vs 1: 0 channels differ  [-]
+
+Wires:gauss: 11276 channels; 1 distinct product(s): 99d82cbb3ae7=[1, 2, 3, 4]
+   file 2 vs 1: 0 channels differ  [-]
+   file 3 vs 1: 0 channels differ  [-]
+   file 4 vs 1: 0 channels differ  [-]
+
+Wires:wiener: 11276 channels; 1 distinct product(s): 7d2ec0eae87e=[1, 2, 3, 4]
+   file 2 vs 1: 0 channels differ  [-]
+   file 3 vs 1: 0 channels differ  [-]
+   file 4 vs 1: 0 channels differ  [-]

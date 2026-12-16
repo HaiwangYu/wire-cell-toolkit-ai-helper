@@ -1,0 +1,3 @@
+files: icarus0 (44 components), icarus1 (44 components), icarus2 (44 components), icarus3 (44 components)
+shared: 40, identical: 39, DIFFERENT: 1
+  Pgrapher:                                differing keys: edges

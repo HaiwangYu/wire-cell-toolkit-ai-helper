@@ -1,0 +1,12 @@
+--- master: ICARUS stage0 (icaruscode v10_31_00_02), the 4 decon2droi modules
+Main 1: initialized
+Main 2: initialized
+Main 3: initialized
+Main 4: initialized
+RESULT: OK
+--- pr550: ICARUS stage0 (icaruscode v10_31_00_02), the 4 decon2droi modules
+Main 1: initialized
+Main 2: EXCEPTION ../apps/src/Main.cxx(456): Throw in function init_configure
+Dynamic exception type: boost::wrapexcept<WireCell::ValueError>
+[WireCell::tag_errmsg*] = component OmnibusSigProc:anode0sigproc0 is shared with another WireCell::Main that configured it differently; give it a distinct name
+RESULT: FAILED
