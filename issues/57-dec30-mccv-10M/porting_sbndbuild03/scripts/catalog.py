@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Dec30: the catalog lists of one batch, from read-batch.sh, which opens every merged CAF.
-usage: read-batch.sh <batch>; catalog.py <batch>     inputs: lists/<batch>.tsv, lists/<batch>.recovered-8gb.txt
+"""Dec30: the catalog lists of one batch, from read-caf.sh, which opens every merged CAF.
+usage: check-batch.sh, read-caf.sh, then catalog.py <batch>     inputs: lists/<batch>.tsv, lists/<batch>.recovered-8gb.txt
 Writes catalog/<batch>/: pairs.tsv, status.tsv, events.tsv.gz, merged-caf.txt, qlpctree-scratch.txt,
 tracking-pr-scratch.txt, not-ok-pairs.tsv.  Same columns as Nov30's lists.  Exits 1 on any unreadable CAF, duplicate
 event, size different from <id>.done, or OK pair with an event lacking Wire-Cell output."""
@@ -8,7 +8,7 @@ import sys, os, gzip, collections
 D = '/exp/sbnd/data/users/yuhw/wcl-dec30'; B = sys.argv[1]
 P = f'/pnfs/sbn/persistent/users/yuhw/wirecell_prod/Dec30/{B}'
 def load():
-    """scan/<batch>/{ls,done,rse}.txt, made by read-batch.sh -> {id: (status, caf, tars, events, size)}, [(id, problem)]"""
+    """scan/<batch>/{ls,done,rse}.txt, made by check-batch.sh and read-caf.sh -> {id: (status, caf, tars, events, size)}, [(id, problem)]"""
     S = f'{D}/scan/{B}'; done = collections.defaultdict(list); ev = collections.defaultdict(list); size = {}; bad = []; out = {}
     for l in open(f'{S}/done.txt'): k, v = l.rstrip('\n').split('.done:', 1); done[k.split('/')[0]].append(v.split('\t'))
     for l in open(f'{S}/ls.txt'): p, n = l.rstrip('\n').split('\t'); size[p] = int(n)
